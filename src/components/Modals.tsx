@@ -18,11 +18,13 @@ import type {
 } from "@/types/inventory";
 import {
   AlertCircle,
+  ArrowRight,
   CheckCircle2,
   Download,
   FileSpreadsheet,
   KeyRound,
   Link2,
+  Lock,
   PlusCircle,
   Upload,
   X,
@@ -825,39 +827,58 @@ export function ImportDataModal({
           )}
 
           {tab === "connectors" && (
-            <div className="space-y-3">
+            <div className="space-y-4">
               <p className="text-xs text-[#a0a0a8]">
-                首批试用默认采用「原生 Excel 零门槛导入 + 采购单回导」；付费转正后可平滑升级 API 自动同步。
+                当前已默认开通原生 Excel 零门槛导入与采购单回导；后续付费转正可无缝升级为 POS/ERP 接口自动同步。
               </p>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="rounded-[10px] border border-[#22c55e]/40 bg-[#161618] p-4">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-[#ececee]">
-                      美团牵牛花 / 银豹 / 美团闪购 Excel
-                    </span>
-                    <span className="inline-flex items-center gap-1 font-mono text-[10px] text-[#22c55e]">
-                      <CheckCircle2 className="h-3 w-3" />
-                      ACTIVE
-                    </span>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {/* 已开通 · 当前可用 */}
+                <div className="flex flex-col justify-between rounded-[12px] border border-[#22c55e]/50 bg-[#22c55e]/[0.05] p-4">
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#ececee]">
+                        <FileSpreadsheet className="h-4 w-4 text-[#22c55e]" />
+                        牵牛花 / 银豹 / 美团闪购 Excel
+                      </span>
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#22c55e]/40 bg-[#22c55e]/15 px-2 py-0.5 text-[10px] font-semibold text-[#4ade80]">
+                        <CheckCircle2 className="h-3 w-3" />
+                        当前可用
+                      </span>
+                    </div>
+                    <p className="mt-2.5 text-xs leading-relaxed text-[#d4d4d8]">
+                      支持原表零修改直接拖入，自动修复 69 条码、过滤退款单、按仓库自动拆分，并一键导出原系统采购单 .xlsx。
+                    </p>
                   </div>
-                  <p className="mt-1.5 text-[11px] leading-relaxed text-[#82828b]">
-                    支持原表零修改直接拖入，自动修复 69 条码、过滤退款单、按仓库自动拆分，并支持一键导出原系统采购单 `.xlsx`。
-                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setTab("excel")}
+                    className="gd-btn-primary mt-4 inline-flex h-8 w-full items-center justify-center gap-1.5 text-xs"
+                  >
+                    立即去导入 Excel
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
                 </div>
 
-                <div className="rounded-[10px] border border-[#29292e] bg-[#161618] p-4">
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-xs font-semibold text-[#ececee]">
-                      <Link2 className="h-3.5 w-3.5 text-[#ceff00]" />
-                      银豹 OpenAPI V3 自动同步
-                    </span>
-                    <span className="rounded bg-[#26262a] px-2 py-0.5 font-mono text-[10px] text-[#a0a0a8]">
-                      PILOT PRO
-                    </span>
+                {/* 未开通 · 进阶通道 */}
+                <div className="flex flex-col justify-between rounded-[12px] border border-dashed border-[#383840] bg-[#161618]/70 p-4 opacity-85">
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#a0a0a8]">
+                        <Link2 className="h-4 w-4 text-[#82828b]" />
+                        银豹 OpenAPI V3 自动同步
+                      </span>
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#29292e] bg-[#232327] px-2 py-0.5 text-[10px] font-medium text-[#82828b]">
+                        <Lock className="h-3 w-3" />
+                        未开通 · 进阶版
+                      </span>
+                    </div>
+                    <p className="mt-2.5 text-xs leading-relaxed text-[#82828b]">
+                      面向已开通银豹专业版/旗舰版 OpenAPI 的连锁客户，支持每早 07:30 自动拉取商品库存与昨日销售单据，免去手工导表。
+                    </p>
                   </div>
-                  <p className="mt-1.5 text-[11px] leading-relaxed text-[#82828b]">
-                    面向已开通银豹专业版/旗舰版 OpenAPI 的连锁客户，支持每早 07:30 自动拉取商品库存与昨日销售单据。如需开通请联系管理员。
-                  </p>
+                  <div className="mt-4 rounded-[8px] border border-[#29292e] bg-[#1d1d20] px-3 py-1.5 text-center text-[11px] text-[#82828b]">
+                    需付费转正后联系管理员开通
+                  </div>
                 </div>
               </div>
             </div>
