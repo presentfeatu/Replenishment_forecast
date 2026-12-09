@@ -46,6 +46,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardList,
+  Clock,
   Download,
   Edit3,
   FileSpreadsheet,
@@ -61,6 +62,7 @@ import {
   RotateCcw,
   Search,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   Store,
   Trash2,
@@ -100,13 +102,26 @@ const TAB_META: Record<TabKey, { title: string; subtitle: string }> = {
   },
 };
 
+const createEmptyInitialState = (): StoreState => ({
+  storeName: "默认主仓",
+  dataNotice: "上传牵牛花 / 银豹 / 美团闪购 Excel 表格即可开始智能补货。",
+  skus: [],
+  sales: [],
+  wastes: [],
+  orders: [],
+  lastUpdatedAt: new Date().toISOString(),
+});
+
 export function ReplenishWorkbench() {
   const router = useRouter();
-  const [state, setState] = useState<StoreState>(() => createD03InitialState());
+  const [state, setState] = useState<StoreState>(() => createEmptyInitialState());
+  const [sessionLoaded, setSessionLoaded] = useState<boolean>(false);
   const [scenario, setScenario] = useState<ScenarioKey>("sunny_weekend");
   const [horizonDays, setHorizonDays] = useState<number>(1);
   const [overrides, setOverrides] = useState<CopilotOverride[]>([]);
   const [hydrated, setHydrated] = useState<boolean>(false);
+  const [automationOpen, setAutomationOpen] = useState<boolean>(false);
+  const [showAdvancedControls, setShowAdvancedControls] = useState<boolean>(false);
 
   const [workflow, setWorkflow] = useState<MultiAgentWorkflowResult | null>(null);
   const [activeTab, setActiveTab] = useState<TabKey>("workbench");
@@ -178,16 +193,6 @@ export function ReplenishWorkbench() {
 
   useEffect(() => {
     try {
-      const rawSession = localStorage.getItem(SESSION_STORAGE_KEY);
-      if (rawSession) {
-        const parsed = JSON.parse(rawSession) as PersistedSession;
-        if (parsed?.state?.skus?.length > 0 && Array.isArray(parsed.state.sales)) {
-          setState(parsed.state);
-          if (parsed.scenario) setScenario(parsed.scenario);
-          if (parsed.horizonDays) setHorizonDays(parsed.horizonDays);
-          if (Array.isArray(parsed.overrides)) setOverrides(parsed.overrides);
-        }
-      }
       const savedProto = localStorage.getItem("opc_llm_protocol");
       if (savedProto === "anthropic" || savedProto === "openai") {
         setLlmProtocol(savedProto);
@@ -249,7 +254,27 @@ export function ReplenishWorkbench() {
           setSessionRole(role);
           if (sess.companyName) setCompanyName(sess.companyName);
 
-          if (role !== "demo") {
+          if (role === "demo") {
+            // 仅演示口令加载本地缓存或 D03 演示数据，普通注册用户不预置演示数据
+            try {
+              const rawSession = localStorage.getItem(SESSION_STORAGE_KEY);
+              if (rawSession) {
+                const parsed = JSON.parse(rawSession) as PersistedSession;
+                if (parsed?.state?.skus?.length > 0 && Array.isArray(parsed.state.sales)) {
+                  setState(parsed.state);
+                  if (parsed.scenario) setScenario(parsed.scenario);
+                  if (parsed.horizonDays) setHorizonDays(parsed.horizonDays);
+                  if (Array.isArray(parsed.overrides)) setOverrides(parsed.overrides);
+                } else {
+                  setState(createD03InitialState());
+                }
+              } else {
+                setState(createD03InitialState());
+              }
+            } catch {
+              setState(createD03InitialState());
+            }
+          } else {
             const [whRes, tSetRes] = await Promise.all([
               fetch("/api/tenant/warehouses", { cache: "no-store" }),
               fetch("/api/tenant/settings", { cache: "no-store" }),
@@ -279,6 +304,9 @@ export function ReplenishWorkbench() {
       })
       .catch(() => {
         // ignore
+      })
+      .finally(() => {
+        setSessionLoaded(true);
       });
   }, []);
 
@@ -1439,17 +1467,38 @@ export function ReplenishWorkbench() {
             )}
             <button
               onClick={() => {
-                handleResetD03();
+                setAutomationOpen(true);
                 setMobileMenuOpen(false);
               }}
-              title={collapsed ? "重置 D03 基准数据" : undefined}
-              className={`flex w-full items-center gap-2.5 rounded-[11px] px-3 py-2 text-[13px] text-[#d4d4d8] transition hover:bg-[#161618] ${
+              title={collapsed ? "定时预测与晨报" : undefined}
+              className={`flex w-full items-center justify-between gap-2 rounded-[8px] px-3 py-2 text-[13px] text-[#d4d4d8] transition hover:bg-[#232327] ${
                 collapsed ? "justify-center" : ""
               }`}
             >
-              <RotateCcw className="h-4 w-4 shrink-0 text-[#82828b]" />
-              {!collapsed && <span>重置 D03 数据</span>}
+              <span className="flex items-center gap-2.5 truncate">
+                <Clock className="h-4 w-4 shrink-0 text-[#82828b]" />
+                {!collapsed && <span className="truncate">定时预测与晨报</span>}
+              </span>
+              {!collapsed &&
+                (automation.autoForecastEnabled || automation.dailyBriefingEnabled) && (
+                  <span className="h-2 w-2 shrink-0 rounded-full bg-[#22c55e]" />
+                )}
             </button>
+            {sessionRole === "admin" && (
+              <button
+                onClick={() => {
+                  handleResetD03();
+                  setMobileMenuOpen(false);
+                }}
+                title={collapsed ? "重置 D03 演示数据（仅管理员）" : undefined}
+                className={`flex w-full items-center gap-2.5 rounded-[8px] px-3 py-2 text-[13px] text-[#82828b] transition hover:bg-[#232327] hover:text-[#ececee] ${
+                  collapsed ? "justify-center" : ""
+                }`}
+              >
+                <RotateCcw className="h-4 w-4 shrink-0 text-[#82828b]" />
+                {!collapsed && <span>重置 D03 数据</span>}
+              </button>
+            )}
             <button
               onClick={() => {
                 setSettingsOpen(true);
@@ -1611,10 +1660,90 @@ export function ReplenishWorkbench() {
           </div>
         </header>
 
-        {/* 全幅纯白摘要、当日真实气象对比与情景控制区（仅在「智能补货工作台」显示，避免其他页面重复占位） */}
-        {activeTab === "workbench" && (
+        {/* 核心工作台顶部：仅在已有 SKU 数据时展示精简版 3 步进度 + 气象 + KPI + 可折叠高级调参 */}
+        {activeTab === "workbench" && sessionLoaded && state.skus.length > 0 && (
           <section className="w-full border-b border-[#29292e] bg-[#1d1d20]">
-          <div className="mx-auto max-w-[1280px] space-y-6 px-6 py-7 sm:px-8">
+          <div className="mx-auto max-w-[1280px] space-y-5 px-6 py-6 sm:px-8">
+            {/* 3 步极简流程进度条 */}
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <button
+                type="button"
+                onClick={() => setImportOpen(true)}
+                className="flex items-center justify-between rounded-[10px] border border-[#22c55e]/35 bg-[#22c55e]/[0.06] px-3.5 py-2.5 text-left transition hover:border-[#22c55e]/60"
+              >
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#22c55e] font-mono text-[11px] font-bold text-[#161618]">
+                    ✓
+                  </span>
+                  <div>
+                    <div className="text-xs font-semibold text-[#ececee]">
+                      01 导入商品与流水
+                    </div>
+                    <div className="font-mono text-[11px] text-[#82828b]">
+                      已载入 {state.skus.length} SKU · {state.sales.length} 条流水
+                    </div>
+                  </div>
+                </div>
+                <span className="text-[11px] text-[#4ade80]">继续导入</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void handleRunAiForecast()}
+                disabled={runningForecast || runningAgents}
+                className={`flex items-center justify-between rounded-[10px] border px-3.5 py-2.5 text-left transition ${
+                  aiComparison
+                    ? "border-[#22c55e]/35 bg-[#22c55e]/[0.06]"
+                    : "border-[#ceff00]/50 bg-[#ceff00]/[0.08]"
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <span
+                    className={`flex h-5 w-5 items-center justify-center rounded-full font-mono text-[11px] font-bold text-[#161618] ${
+                      aiComparison ? "bg-[#22c55e]" : "bg-[#ceff00]"
+                    }`}
+                  >
+                    {aiComparison ? "✓" : "2"}
+                  </span>
+                  <div>
+                    <div className="text-xs font-semibold text-[#ececee]">
+                      02 核对断货与 AI 预测
+                    </div>
+                    <div className="font-mono text-[11px] text-[#a0a0a8]">
+                      {aiComparison
+                        ? `已完成 AI 气象精算（${summary.stockoutCriticalCount} 红警）`
+                        : "点击一键结合实测天气重算"}
+                    </div>
+                  </div>
+                </div>
+                <span className="text-[11px] font-medium text-[#ceff00]">
+                  {runningForecast ? "预测中…" : "去精算"}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleExportDraftXlsx(poFormat)}
+                disabled={draftOrderTotals.cases <= 0}
+                className="flex items-center justify-between rounded-[10px] border border-[#29292e] bg-[#161618] px-3.5 py-2.5 text-left transition hover:border-[#383840] disabled:opacity-45"
+              >
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#26262a] font-mono text-[11px] font-bold text-[#ececee]">
+                    3
+                  </span>
+                  <div>
+                    <div className="text-xs font-semibold text-[#ececee]">
+                      03 导出采购单下单
+                    </div>
+                    <div className="font-mono text-[11px] text-[#82828b]">
+                      待订 {draftOrderTotals.cases} 箱 · ¥{draftOrderTotals.cost.toFixed(0)}
+                    </div>
+                  </div>
+                </div>
+                <span className="text-[11px] text-[#ceff00]">导出 .xlsx</span>
+              </button>
+            </div>
+
             {/* 当日真实气象 + AI 预测 vs 银豹公式对比 */}
             <RealWeatherForecastBar
               cityKey={cityKey}
@@ -1654,80 +1783,21 @@ export function ReplenishWorkbench() {
               }}
             />
 
-            {/* 定时触发预测（联动多 Agent）与每日 08:00 晨报自动推送设置 */}
-            <AutomationBar
-              config={automation}
-              runningPipeline={runningForecast || runningAgents}
-              pipelineStage={pipelineStage}
-              hasWebhook={Boolean(webhookUrl)}
-              onChange={(next) => {
-                setAutomation(next);
-                showToast("定时预测与晨报推送设置已保存。");
-              }}
-              onRunNowWithPush={() =>
-                void handleRunAiForecast({
-                  refreshWeatherFirst: true,
-                  forceTriggerAgents: true,
-                  pushBriefingAfter: true,
-                })
-              }
-            />
-
-            <div className="flex flex-col justify-between gap-4 border-t border-[#29292e] pt-5 lg:flex-row lg:items-center">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[12px] text-[#82828b]">公式参考情景</span>
-                {(Object.keys(SCENARIOS) as ScenarioKey[]).map((key) => {
-                  const cfg = SCENARIOS[key];
-                  const active = scenario === key;
-                  return (
-                    <button
-                      key={key}
-                      onClick={() => setScenario(key)}
-                      className={`rounded-full px-4 py-1.5 text-[13px] transition active:scale-95 ${
-                        active
-                          ? "border-2 border-[#0071e3] bg-[#1d1d20] font-semibold text-[#ececee]"
-                          : "border border-[#29292e] bg-[#1d1d20] text-[#d4d4d8] hover:border-[#1d1d1f]/40"
-                      }`}
-                    >
-                      {cfg.shortLabel}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="flex items-center gap-2">
-                <span className="text-[12px] text-[#82828b]">常规品周期</span>
-                {[1, 2, 3].map((d) => (
-                  <button
-                    key={d}
-                    onClick={() => setHorizonDays(d)}
-                    className={`rounded-full px-3.5 py-1 text-[13px] transition active:scale-95 ${
-                      horizonDays === d
-                        ? "border-2 border-[#0071e3] bg-[#1d1d20] font-semibold text-[#ececee]"
-                        : "border border-[#29292e] bg-[#1d1d20] text-[#d4d4d8] hover:border-[#1d1d1f]/40"
-                    }`}
-                  >
-                    {d} 天
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* 4 张 Apple Utility KPI 卡 */}
-            <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+            {/* 4 张 KPI 概览卡 */}
+            <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
               <button
                 onClick={() => {
                   setActiveTab("workbench");
                   setFilter("stockout");
                 }}
-                className="apple-card p-5 text-left transition hover:border-[#1d1d1f]/40 active:scale-[0.99]"
+                className="apple-card p-4 text-left transition hover:border-[#383840] active:scale-[0.99]"
               >
                 <div className="text-[12px] text-[#82828b]">3 天内断货高危红警</div>
-                <div className="mt-1.5 text-[30px] leading-[1.1] font-semibold tracking-[-0.3px] text-[#ececee] tabular-nums">
+                <div className="mt-1.5 font-mono text-[28px] leading-[1.1] font-semibold tracking-[-0.3px] text-[#ececee] tabular-nums">
                   {summary.stockoutCriticalCount}
-                  <span className="ml-1 text-[13px] font-normal text-[#82828b]">SKU</span>
+                  <span className="ml-1 text-[12px] font-normal text-[#82828b]">SKU</span>
                 </div>
-                <div className="mt-2 text-[12px] text-[#ceff00]">筛选高危商品 ›</div>
+                <div className="mt-1.5 text-[11px] text-[#ceff00]">筛选高危商品 ›</div>
               </button>
 
               <button
@@ -1735,16 +1805,16 @@ export function ReplenishWorkbench() {
                   setActiveTab("workbench");
                   setFilter("order");
                 }}
-                className="apple-card p-5 text-left transition hover:border-[#1d1d1f]/40 active:scale-[0.99]"
+                className="apple-card p-4 text-left transition hover:border-[#383840] active:scale-[0.99]"
               >
                 <div className="text-[12px] text-[#82828b]">今日建议订货（箱规取整）</div>
-                <div className="mt-1.5 text-[30px] leading-[1.1] font-semibold tracking-[-0.3px] text-[#ececee] tabular-nums">
+                <div className="mt-1.5 font-mono text-[28px] leading-[1.1] font-semibold tracking-[-0.3px] text-[#ececee] tabular-nums">
                   {summary.totalCases}
-                  <span className="ml-1 text-[13px] font-normal text-[#82828b]">
+                  <span className="ml-1 text-[12px] font-normal text-[#82828b]">
                     箱 / {summary.totalUnits} 件
                   </span>
                 </div>
-                <div className="mt-2 text-[12px] text-[#82828b] tabular-nums">
+                <div className="mt-1.5 font-mono text-[11px] text-[#82828b] tabular-nums">
                   成本 ¥{summary.totalOrderCost} · 毛利 ¥{summary.totalEstimatedProfit}
                 </div>
               </button>
@@ -1754,14 +1824,14 @@ export function ReplenishWorkbench() {
                   setActiveTab("workbench");
                   setFilter("blocked");
                 }}
-                className="apple-card p-5 text-left transition hover:border-[#1d1d1f]/40 active:scale-[0.99]"
+                className="apple-card p-4 text-left transition hover:border-[#383840] active:scale-[0.99]"
               >
                 <div className="text-[12px] text-[#82828b]">在途拦截 · 防重复下单</div>
-                <div className="mt-1.5 text-[30px] leading-[1.1] font-semibold tracking-[-0.3px] text-[#ceff00] tabular-nums">
+                <div className="mt-1.5 font-mono text-[28px] leading-[1.1] font-semibold tracking-[-0.3px] text-[#ceff00] tabular-nums">
                   {summary.inTransitBlockedCount}
-                  <span className="ml-1 text-[13px] font-normal text-[#82828b]">项拦截</span>
+                  <span className="ml-1 text-[12px] font-normal text-[#82828b]">项拦截</span>
                 </div>
-                <div className="mt-2 text-[12px] text-[#d4d4d8] tabular-nums">
+                <div className="mt-1.5 font-mono text-[11px] text-[#d4d4d8] tabular-nums">
                   避免重复压仓 ¥{summary.inTransitSavedCost}
                 </div>
               </button>
@@ -1771,46 +1841,260 @@ export function ReplenishWorkbench() {
                   setActiveTab("workbench");
                   setFilter("expiry");
                 }}
-                className="apple-card p-5 text-left transition hover:border-[#1d1d1f]/40 active:scale-[0.99]"
+                className="apple-card p-4 text-left transition hover:border-[#383840] active:scale-[0.99]"
               >
                 <div className="text-[12px] text-[#82828b]">临期 / 积压预警</div>
-                <div className="mt-1.5 text-[30px] leading-[1.1] font-semibold tracking-[-0.3px] text-[#ececee] tabular-nums">
+                <div className="mt-1.5 font-mono text-[28px] leading-[1.1] font-semibold tracking-[-0.3px] text-[#ececee] tabular-nums">
                   {summary.expiryRiskCount}
-                  <span className="ml-1 text-[13px] font-normal text-[#82828b]">项出清</span>
+                  <span className="ml-1 text-[12px] font-normal text-[#82828b]">项出清</span>
                 </div>
-                <div className="mt-2 text-[12px] text-[#ceff00]">查看出清方案 ›</div>
+                <div className="mt-1.5 text-[11px] text-[#ceff00]">查看出清方案 ›</div>
               </button>
+            </div>
+
+            {/* 可折叠高级调参：情景、备货周期与突发场景副驾驶 */}
+            <div className="border-t border-[#29292e] pt-3">
+              <button
+                type="button"
+                onClick={() => setShowAdvancedControls((v) => !v)}
+                className="inline-flex items-center gap-2 text-xs text-[#a0a0a8] transition hover:text-[#ececee]"
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5 text-[#ceff00]" />
+                <span>
+                  {showAdvancedControls
+                    ? "收起突发场景调参与备货周期"
+                    : `突发场景调参（台风/大促）与备货周期设置 · 当前：${SCENARIOS[scenario].shortLabel} / ${horizonDays}天${
+                        overrides.length > 0 ? ` / 已生效 ${overrides.length} 条指令` : ""
+                      }`}
+                </span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 transition-transform ${
+                    showAdvancedControls ? "rotate-180 text-[#ceff00]" : ""
+                  }`}
+                />
+              </button>
+
+              {showAdvancedControls && (
+                <div className="mt-4 space-y-4">
+                  <div className="flex flex-col justify-between gap-4 rounded-[10px] border border-[#29292e] bg-[#161618] p-4 lg:flex-row lg:items-center">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[12px] text-[#82828b]">公式参考情景</span>
+                      {(Object.keys(SCENARIOS) as ScenarioKey[]).map((key) => {
+                        const cfg = SCENARIOS[key];
+                        const active = scenario === key;
+                        return (
+                          <button
+                            key={key}
+                            onClick={() => setScenario(key)}
+                            className={`rounded-full px-3.5 py-1 text-[12px] transition active:scale-95 ${
+                              active
+                                ? "border border-[#ceff00] bg-[#ceff00]/12 font-semibold text-[#ceff00]"
+                                : "border border-[#29292e] bg-[#1d1d20] text-[#a0a0a8] hover:border-[#383840]"
+                            }`}
+                          >
+                            {cfg.shortLabel}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <span className="text-[12px] text-[#82828b]">常规品周期</span>
+                      {[1, 2, 3].map((d) => (
+                        <button
+                          key={d}
+                          onClick={() => setHorizonDays(d)}
+                          className={`rounded-full px-3 py-1 text-[12px] transition active:scale-95 ${
+                            horizonDays === d
+                              ? "border border-[#ceff00] bg-[#ceff00]/12 font-semibold text-[#ceff00]"
+                              : "border border-[#29292e] bg-[#1d1d20] text-[#a0a0a8] hover:border-[#383840]"
+                          }`}
+                        >
+                          {d} 天
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </section>
         )}
 
-        {/* 深炭黑 DeepSeek 副驾驶区块（工作台视图显示） */}
-        {activeTab === "workbench" && (
-          <CopilotBar
-            state={state}
-            scenario={scenario}
-            horizonDays={horizonDays}
-            activeOverrides={overrides}
-            llmProtocol={llmProtocol}
-            llmBaseUrl={llmBaseUrl}
-            apiKey={apiKey}
-            model={model}
-            onApplyProposal={(nextOverrides, recScenario) => {
-              setOverrides(nextOverrides);
-              if (recScenario) setScenario(recScenario);
-            }}
-            onClearOverrides={() => {
-              setOverrides([]);
-              showToast("已清除副驾驶调参，恢复标准银豹情景预测。");
-            }}
-            onNotify={showToast}
-          />
-        )}
+        {/* 突发场景副驾驶（仅在展开高级调参且有数据时显示） */}
+        {activeTab === "workbench" &&
+          sessionLoaded &&
+          state.skus.length > 0 &&
+          showAdvancedControls && (
+            <CopilotBar
+              state={state}
+              scenario={scenario}
+              horizonDays={horizonDays}
+              activeOverrides={overrides}
+              llmProtocol={llmProtocol}
+              llmBaseUrl={llmBaseUrl}
+              apiKey={apiKey}
+              model={model}
+              onApplyProposal={(nextOverrides, recScenario) => {
+                setOverrides(nextOverrides);
+                if (recScenario) setScenario(recScenario);
+              }}
+              onClearOverrides={() => {
+                setOverrides([]);
+                showToast("已清除副驾驶调参，恢复标准公式预测。");
+              }}
+              onNotify={showToast}
+            />
+          )}
 
-        {/* 主内容区（羊皮纸底 #f5f5f7） */}
+        {/* 主内容区 */}
         <main className="mx-auto max-w-[1280px] px-6 py-8 sm:px-8">
-          {activeTab === "workbench" && (
+          {activeTab === "workbench" && !sessionLoaded && (
+            <div className="gd-card flex items-center justify-center gap-2.5 py-20 text-xs text-[#a0a0a8]">
+              <Loader2 className="h-4 w-4 animate-spin text-[#ceff00]" />
+              正在加载您的专属仓库数据…
+            </div>
+          )}
+
+          {activeTab === "workbench" && sessionLoaded && state.skus.length === 0 && (
+            <section className="mx-auto max-w-4xl space-y-6">
+              {/* 顶部 3 步指引条 */}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="rounded-[12px] border border-[#ceff00]/60 bg-[#ceff00]/[0.06] p-4">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#ceff00] font-mono text-[11px] font-bold text-[#161618]">
+                      1
+                    </span>
+                    <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#ceff00]">
+                      STEP 01 · 当前步骤
+                    </span>
+                  </div>
+                  <div className="mt-2 text-sm font-semibold text-[#ececee]">
+                    导入商品与销售流水
+                  </div>
+                  <p className="mt-1 text-xs text-[#a0a0a8]">
+                    上传现有系统导出的 .xlsx / .csv 表格，无需人工整理格式。
+                  </p>
+                </div>
+
+                <div className="rounded-[12px] border border-[#29292e] bg-[#1d1d20] p-4 opacity-75">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#26262a] font-mono text-[11px] font-bold text-[#a0a0a8]">
+                      2
+                    </span>
+                    <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#82828b]">
+                      STEP 02
+                    </span>
+                  </div>
+                  <div className="mt-2 text-sm font-semibold text-[#ececee]">
+                    AI 结合实测天气算单
+                  </div>
+                  <p className="mt-1 text-xs text-[#82828b]">
+                    自动标出 3 天内断货红警、在途防重拦截与建议订货箱数。
+                  </p>
+                </div>
+
+                <div className="rounded-[12px] border border-[#29292e] bg-[#1d1d20] p-4 opacity-75">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#26262a] font-mono text-[11px] font-bold text-[#a0a0a8]">
+                      3
+                    </span>
+                    <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#82828b]">
+                      STEP 03
+                    </span>
+                  </div>
+                  <div className="mt-2 text-sm font-semibold text-[#ececee]">
+                    一键导出采购单下单
+                  </div>
+                  <p className="mt-1 text-xs text-[#82828b]">
+                    导出牵牛花 / 银豹采购单 .xlsx 或供应商清单，直接回传下单。
+                  </p>
+                </div>
+              </div>
+
+              {/* 核心导入主卡 */}
+              <div className="gd-card-featured p-8 text-center">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-[12px] bg-[#ceff00]/12 text-[#ceff00]">
+                  <FileSpreadsheet className="h-6 w-6" />
+                </div>
+                <h2 className="mt-4 text-2xl font-semibold tracking-tight text-[#ececee]">
+                  第一步：为「{state.storeName}」导入商品库存与销售流水
+                </h2>
+                <p className="mx-auto mt-2 max-w-xl text-sm text-[#a0a0a8]">
+                  直接上传从美团牵牛花、银豹 PosPal 或美团闪购导出的原生表格，系统会自动识别中文表头、修复 69 条码、剔除退款单并自动分仓。
+                </p>
+
+                <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setImportOpen(true)}
+                    className="gd-btn-primary inline-flex h-11 items-center gap-2 px-7 text-sm"
+                  >
+                    <Upload className="h-4 w-4" />
+                    立即上传 Excel / CSV 表格
+                  </button>
+                  {sessionRole === "admin" && (
+                    <button
+                      type="button"
+                      onClick={handleResetD03}
+                      className="gd-btn-secondary inline-flex h-11 items-center gap-1.5 px-4 text-xs text-[#a0a0a8]"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      管理员载入 D03 测试仓
+                    </button>
+                  )}
+                </div>
+
+                {/* 3 套主流平台导出路径 + 仿真表下载 */}
+                <div className="mt-8 grid grid-cols-1 gap-3 border-t border-[#29292e] pt-6 text-left sm:grid-cols-3">
+                  {[
+                    {
+                      title: "美团牵牛花（闪电仓）",
+                      path: "后台 → 商品/库存导出 + 销售明细导出",
+                      href: "/api/samples/qianniuhua",
+                      dl: "下载牵牛花示例表",
+                    },
+                    {
+                      title: "银豹 PosPal（便利店）",
+                      path: "云后台 → 商品资料/库存查询 + 销售单据",
+                      href: "/api/samples/pospal",
+                      dl: "下载银豹示例表",
+                    },
+                    {
+                      title: "美团闪购商家后台",
+                      path: "商家中心 → 商品管理 + 订单明细导出",
+                      href: "/api/samples/meituan_shangou",
+                      dl: "下载美团闪购示例表",
+                    },
+                  ].map((item) => (
+                    <div
+                      key={item.title}
+                      className="flex flex-col justify-between rounded-[10px] border border-[#29292e] bg-[#161618] p-4"
+                    >
+                      <div>
+                        <div className="text-xs font-semibold text-[#ececee]">
+                          {item.title}
+                        </div>
+                        <div className="mt-1 text-[11px] leading-relaxed text-[#82828b]">
+                          {item.path}
+                        </div>
+                      </div>
+                      <a
+                        href={item.href}
+                        className="mt-3 inline-flex items-center gap-1 font-mono text-[11px] text-[#ceff00] hover:underline"
+                      >
+                        <Download className="h-3 w-3" />
+                        {item.dl} (.xlsx)
+                      </a>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </section>
+          )}
+
+          {activeTab === "workbench" && sessionLoaded && state.skus.length > 0 && (
             <section className="apple-card overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#29292e] px-6 py-4">
                 <div className="flex flex-wrap gap-2">
@@ -1859,46 +2143,6 @@ export function ReplenishWorkbench() {
                 </div>
               </div>
 
-              {state.skus.length === 0 ? (
-                <div className="px-6 py-14 text-center">
-                  <div className="mx-auto max-w-lg rounded-[12px] border border-[#29292e] bg-[#161618] p-6">
-                    <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#ceff00]">
-                      GETTING STARTED // EMPTY WAREHOUSE
-                    </div>
-                    <h3 className="mt-2 text-lg font-semibold text-[#ececee]">
-                      「{state.storeName}」尚未导入商品数据
-                    </h3>
-                    <p className="mt-1.5 text-xs leading-relaxed text-[#a0a0a8]">
-                      直接拖入牵牛花、银豹或美团闪购导出的 `.xlsx` 表格即可立刻生成断货预警与采购单；您也可以先下载仿真样本或载入 D03 演示仓体验。
-                    </p>
-                    <div className="mt-5 flex flex-wrap justify-center gap-2.5">
-                      <button
-                        type="button"
-                        onClick={() => setImportOpen(true)}
-                        className="gd-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs"
-                      >
-                        <FileSpreadsheet className="h-3.5 w-3.5" />
-                        导入 Excel / CSV
-                      </button>
-                      <a
-                        href="/api/samples/qianniuhua"
-                        className="gd-btn-secondary inline-flex items-center gap-1.5 px-4 py-2 text-xs"
-                      >
-                        <Download className="h-3.5 w-3.5" />
-                        下载牵牛花仿真包
-                      </a>
-                      <button
-                        type="button"
-                        onClick={handleResetD03}
-                        className="gd-btn-secondary inline-flex items-center gap-1.5 px-4 py-2 text-xs text-[#a0a0a8]"
-                      >
-                        <RotateCcw className="h-3.5 w-3.5" />
-                        载入 D03 演示数据
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-[14px]">
                   <thead className="border-b border-[#29292e] bg-[#161618] font-mono text-[11px] uppercase text-[#82828b]">
@@ -2291,7 +2535,6 @@ export function ReplenishWorkbench() {
                   </div>
                 )}
               </div>
-              )}
             </section>
           )}
 
@@ -2372,8 +2615,8 @@ export function ReplenishWorkbench() {
         </main>
       </div>
 
-      {/* 底部磨砂悬浮下单栏（自动让出左侧任务栏宽度） */}
-      {activeTab === "workbench" && (
+      {/* 底部磨砂悬浮下单栏（仅在有商品数据时显示） */}
+      {activeTab === "workbench" && sessionLoaded && state.skus.length > 0 && (
         <div
           className={`apple-frosted fixed right-0 bottom-0 left-0 z-30 border-t border-black/[0.08] transition-[left] duration-200 ${
             sidebarCollapsed ? "lg:left-[72px]" : "lg:left-[252px]"
@@ -2503,6 +2746,58 @@ export function ReplenishWorkbench() {
         onImportExcelBatches={handleImportExcelBatches}
         onAppendSales={handleAppendSales}
       />
+
+      {automationOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+          <div className="gd-card w-full max-w-2xl p-6">
+            <div className="mb-4 flex items-center justify-between border-b border-[#29292e] pb-3.5">
+              <div>
+                <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#ceff00]">
+                  AUTOMATION // SCHEDULE &amp; DAILY BRIEFING
+                </div>
+                <h3 className="mt-0.5 flex items-center gap-2 text-base font-semibold text-[#ececee]">
+                  <Clock className="h-4 w-4 text-[#ceff00]" />
+                  定时预测与 08:00 晨报自动推送设置
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAutomationOpen(false)}
+                className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#26262a] text-[#a0a0a8] hover:text-[#ececee]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <AutomationBar
+              config={automation}
+              runningPipeline={runningForecast || runningAgents}
+              pipelineStage={pipelineStage}
+              hasWebhook={Boolean(webhookUrl)}
+              onChange={(next) => {
+                setAutomation(next);
+                showToast("定时预测与晨报推送设置已保存。");
+              }}
+              onRunNowWithPush={() => {
+                setAutomationOpen(false);
+                void handleRunAiForecast({
+                  refreshWeatherFirst: true,
+                  forceTriggerAgents: true,
+                  pushBriefingAfter: true,
+                });
+              }}
+            />
+            <div className="mt-5 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setAutomationOpen(false)}
+                className="gd-btn-primary px-5 py-2 text-xs"
+              >
+                完成
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {deleteTargetWh && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
