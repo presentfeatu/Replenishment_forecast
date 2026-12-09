@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { LlmProtocol } from "@/lib/llmClient";
+import { getVerifiedApiSession } from "@/lib/accessKeysStore";
+import { canEditGlobalSettings } from "@/lib/adminService";
 import {
   getPublicServerSettings,
   saveServerSettings,
@@ -12,6 +14,14 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
+  const session = await getVerifiedApiSession(request);
+  if (!session || !canEditGlobalSettings(session.role)) {
+    return NextResponse.json(
+      { error: "全局大模型凭据仅限管理员在 /admin 修改；如需配置本店推送 Webhook，请使用租户配置" },
+      { status: 403 }
+    );
+  }
+
   try {
     const body = (await request.json()) as {
       protocol?: LlmProtocol;
