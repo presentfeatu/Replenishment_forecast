@@ -1,30 +1,35 @@
 "use client";
 
 import React from "react";
-import { DarkSelect } from "@/components/DarkSelect";
-import { Bell, Clock, Loader2, Play } from "lucide-react";
+import { Bell, Clock, Loader2, Play, Plus, X } from "lucide-react";
+
+export const MAX_SCHEDULE_SLOTS = 3;
 
 export interface AutomationConfig {
   autoForecastEnabled: boolean;
-  forecastIntervalMinutes: number; // 15 | 30 | 60 | 120
-  autoTriggerAgents: boolean; // 预测成功后自动联动多 Agent 诊断
+  autoTriggerAgents: boolean; // 预测成功后自动联动 AI 智能店助
   dailyBriefingEnabled: boolean;
-  dailyBriefingTime: string; // 默认 "08:00"
-  lastForecastRunAt: string | null;
-  lastBriefingSentDate: string | null;
-  lastBriefingRunAt: string | null;
+  scheduledTimes: string[]; // 最多 3 个固定时间点，如 ["08:00", "14:00", "20:00"]
+  executedSlotsToday?: string[]; // 记录当日已执行过的 "YYYY-MM-DD@HH:MM"，防重复触发
+  lastForecastRunAt?: string | null;
+  lastBriefingRunAt?: string | null;
+  // 兼容旧配置字段
+  forecastIntervalMinutes?: number;
+  dailyBriefingTime?: string;
+  lastBriefingSentDate?: string | null;
 }
 
 export const DEFAULT_AUTOMATION_CONFIG: AutomationConfig = {
   autoForecastEnabled: false,
-  forecastIntervalMinutes: 60,
   autoTriggerAgents: true,
-  dailyBriefingEnabled: true,
-  dailyBriefingTime: "08:00",
+  dailyBriefingEnabled: false,
+  scheduledTimes: ["08:00"],
+  executedSlotsToday: [],
   lastForecastRunAt: null,
-  lastBriefingSentDate: null,
   lastBriefingRunAt: null,
 };
+
+const SUGGESTED_TIMES = ["08:00", "14:00", "20:00"];
 
 interface AutomationBarProps {
   config: AutomationConfig;
@@ -43,115 +48,175 @@ export function AutomationBar({
   onChange,
   onRunNowWithPush,
 }: AutomationBarProps) {
+  const times =
+    Array.isArray(config.scheduledTimes) && config.scheduledTimes.length > 0
+      ? config.scheduledTimes.slice(0, MAX_SCHEDULE_SLOTS)
+      : [config.dailyBriefingTime || "08:00"];
+
+  const handleUpdateTime = (idx: number, val: string) => {
+    const next = [...times];
+    next[idx] = val || "08:00";
+    onChange({
+      ...config,
+      scheduledTimes: next.slice(0, MAX_SCHEDULE_SLOTS),
+    });
+  };
+
+  const handleAddTime = () => {
+    if (times.length >= MAX_SCHEDULE_SLOTS) return;
+    const candidate =
+      SUGGESTED_TIMES.find((t) => !times.includes(t)) || "18:00";
+    onChange({
+      ...config,
+      scheduledTimes: [...times, candidate].slice(0, MAX_SCHEDULE_SLOTS),
+    });
+  };
+
+  const handleRemoveTime = (idx: number) => {
+    if (times.length <= 1) return;
+    onChange({
+      ...config,
+      scheduledTimes: times.filter((_, i) => i !== idx),
+    });
+  };
+
   return (
-    <div className="rounded-[16px] border border-[#29292e] bg-[#232327] px-5 py-4">
-      <div className="flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-[13px]">
-          {/* 定时预测 + 联动多 Agent */}
-          <div className="flex flex-wrap items-center gap-2.5">
+    <div className="space-y-4 rounded-[12px] border border-[#29292e] bg-[#161618] p-4 text-[13px]">
+      {/* 1. 固定时间点配置（严格限制最多 3 个） */}
+      <div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
             <Clock className="h-4 w-4 text-[#ceff00]" />
-            <label className="inline-flex cursor-pointer items-center gap-2 font-semibold text-[#ececee]">
-              <input
-                type="checkbox"
-                checked={config.autoForecastEnabled}
-                onChange={(e) =>
-                  onChange({ ...config, autoForecastEnabled: e.target.checked })
-                }
-                className="h-4 w-4 accent-[#ceff00]"
-              />
-              定时预测
-            </label>
-            <DarkSelect
-              value={String(config.forecastIntervalMinutes)}
-              onChange={(val) =>
-                onChange({
-                  ...config,
-                  forecastIntervalMinutes: Number(val),
-                })
-              }
-              size="sm"
-              className="w-32"
-              options={[
-                { value: "15", label: "每 15 分钟" },
-                { value: "30", label: "每 30 分钟" },
-                { value: "60", label: "每 1 小时" },
-                { value: "120", label: "每 2 小时" },
-              ]}
-            />
-            <label className="inline-flex cursor-pointer items-center gap-1.5 text-[12px] text-[#d4d4d8]">
-              <input
-                type="checkbox"
-                checked={config.autoTriggerAgents}
-                onChange={(e) =>
-                  onChange({ ...config, autoTriggerAgents: e.target.checked })
-                }
-                className="h-3.5 w-3.5 accent-[#ceff00]"
-              />
-              预测后自动联动多 Agent 推理
-            </label>
-          </div>
-
-          <div className="hidden h-4 w-px bg-[#e0e0e0] xl:block" />
-
-          {/* 每日 08:00 定时晨报推送 */}
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Bell className="h-4 w-4 text-[#ceff00]" />
-            <label className="inline-flex cursor-pointer items-center gap-2 font-semibold text-[#ececee]">
-              <input
-                type="checkbox"
-                checked={config.dailyBriefingEnabled}
-                onChange={(e) =>
-                  onChange({ ...config, dailyBriefingEnabled: e.target.checked })
-                }
-                className="h-4 w-4 accent-[#0066cc]"
-              />
-              每日定时推送晨报
-            </label>
-            <input
-              type="time"
-              value={config.dailyBriefingTime}
-              onChange={(e) =>
-                onChange({ ...config, dailyBriefingTime: e.target.value || "08:00" })
-              }
-              className="rounded-full border border-[#29292e] bg-[#1d1d20] px-2.5 py-1 text-[12px] text-[#ececee] tabular-nums"
-            />
-            <span className="text-[11px] text-[#82828b]">
-              {hasWebhook ? "已连飞书/企微 Webhook" : "未配 Webhook（将模拟推送）"}
+            <span className="font-semibold text-[#ececee]">
+              每日固定执行时间点
+            </span>
+            <span className="rounded bg-[#232327] px-2 py-0.5 font-mono text-[11px] text-[#ceff00]">
+              {times.length} / {MAX_SCHEDULE_SLOTS}
             </span>
           </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          {pipelineStage ? (
-            <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#ceff00]">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              {pipelineStage}
-            </span>
-          ) : (
-            <span className="text-[11px] text-[#82828b] tabular-nums">
-              {config.lastBriefingRunAt
-                ? `上次晨报：${new Date(config.lastBriefingRunAt).toLocaleTimeString("zh-CN")}`
-                : config.lastForecastRunAt
-                ? `上次自动预测：${new Date(config.lastForecastRunAt).toLocaleTimeString("zh-CN")}`
-                : "每日 08:00 自动执行：气象预测 → 多 Agent → 推晨报"}
-            </span>
+          {times.length < MAX_SCHEDULE_SLOTS && (
+            <button
+              type="button"
+              onClick={handleAddTime}
+              className="gd-btn-secondary inline-flex h-7 items-center gap-1 px-2.5 text-[11px] text-[#ceff00] hover:border-[#ceff00]/60"
+            >
+              <Plus className="h-3 w-3" />
+              添加时间点
+            </button>
           )}
-
-          <button
-            type="button"
-            onClick={onRunNowWithPush}
-            disabled={runningPipeline}
-            className="apple-btn-secondary inline-flex shrink-0 items-center gap-1.5 px-3.5 py-1.5 text-[12px] disabled:opacity-50"
-            title="立即模拟执行每日 08:00 完整定时任务：拉实时天气 → AI 预测 → 多 Agent 诊断 → 推送晨报"
-          >
-            {runningPipeline ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Play className="h-3.5 w-3.5" />
-            )}
-            立即演练 08:00 自动任务
-          </button>
         </div>
+        <p className="mt-1 text-[11px] text-[#82828b]">
+          定时预测与晨报推送统一按下方时间点执行，每天最多设定 3 个时间点（如早班 08:00、午补 14:00、晚班 20:00）。
+        </p>
+
+        <div className="mt-3 flex flex-wrap items-center gap-2.5">
+          {times.map((t, idx) => (
+            <div
+              key={idx}
+              className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#29292e] bg-[#1d1d20] px-2.5 py-1.5"
+            >
+              <span className="font-mono text-[10px] text-[#82828b]">
+                0{idx + 1}
+              </span>
+              <input
+                type="time"
+                value={t}
+                onChange={(e) => handleUpdateTime(idx, e.target.value)}
+                className="bg-transparent font-mono text-xs text-[#ececee] tabular-nums focus:outline-none"
+              />
+              {times.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => handleRemoveTime(idx)}
+                  title="移除此时间点"
+                  className="rounded p-0.5 text-[#82828b] transition hover:bg-[#26262a] hover:text-[#ef4444]"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* 2. 任务开关 */}
+      <div className="space-y-2.5 border-t border-[#29292e] pt-3.5">
+        <div className="flex flex-wrap items-center gap-4">
+          <label className="inline-flex cursor-pointer items-center gap-2 font-medium text-[#ececee]">
+            <input
+              type="checkbox"
+              checked={config.autoForecastEnabled}
+              onChange={(e) =>
+                onChange({ ...config, autoForecastEnabled: e.target.checked })
+              }
+              className="h-4 w-4 accent-[#ceff00]"
+            />
+            到点自动运行 AI 气象预测
+          </label>
+
+          <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-[#a0a0a8]">
+            <input
+              type="checkbox"
+              checked={config.autoTriggerAgents}
+              onChange={(e) =>
+                onChange({ ...config, autoTriggerAgents: e.target.checked })
+              }
+              className="h-3.5 w-3.5 accent-[#ceff00]"
+            />
+            预测后自动联动 AI 智能店助巡检
+          </label>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Bell className="h-4 w-4 text-[#ceff00]" />
+          <label className="inline-flex cursor-pointer items-center gap-2 font-medium text-[#ececee]">
+            <input
+              type="checkbox"
+              checked={config.dailyBriefingEnabled}
+              onChange={(e) =>
+                onChange({ ...config, dailyBriefingEnabled: e.target.checked })
+              }
+              className="h-4 w-4 accent-[#ceff00]"
+            />
+            到点自动推送晨报至企微 / 飞书
+          </label>
+          <span className="text-[11px] text-[#82828b]">
+            {hasWebhook ? "已连飞书/企微 Webhook" : "未配 Webhook（将本地模拟）"}
+          </span>
+        </div>
+      </div>
+
+      {/* 3. 状态与立即演练 */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#29292e] pt-3.5">
+        {pipelineStage ? (
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#ceff00]">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            {pipelineStage}
+          </span>
+        ) : (
+          <span className="font-mono text-[11px] text-[#82828b] tabular-nums">
+            {config.lastBriefingRunAt
+              ? `上次推送：${new Date(config.lastBriefingRunAt).toLocaleTimeString("zh-CN")}`
+              : config.lastForecastRunAt
+              ? `上次自动预测：${new Date(config.lastForecastRunAt).toLocaleTimeString("zh-CN")}`
+              : `已设定：${times.join(" / ")}`}
+          </span>
+        )}
+
+        <button
+          type="button"
+          onClick={onRunNowWithPush}
+          disabled={runningPipeline}
+          className="gd-btn-secondary inline-flex shrink-0 items-center gap-1.5 px-3.5 py-1.5 text-xs disabled:opacity-50"
+          title="立即演练一次完整的定时预测 + AI 店助巡检 + 晨报推送"
+        >
+          {runningPipeline ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <Play className="h-3.5 w-3.5" />
+          )}
+          立即演练一次自动任务
+        </button>
       </div>
     </div>
   );

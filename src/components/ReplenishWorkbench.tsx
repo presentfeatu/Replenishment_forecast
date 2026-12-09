@@ -693,33 +693,29 @@ export function ReplenishWorkbench() {
         now.getMinutes()
       ).padStart(2, "0")}`;
 
-      // 1. 每日定时晨报推送（默认 08:00，每天仅自动推 1 次）
+      // 按用户设定的最多 3 个固定时间点触发（每个时间点每天仅执行一次）
+      const slots = (automation.scheduledTimes || ["08:00"]).slice(0, 3);
+      const slotKey = `${todayKey}@${hhmm}`;
+      const alreadyRan = (automation.executedSlotsToday || []).includes(slotKey);
+
       if (
-        automation.dailyBriefingEnabled &&
-        hhmm === automation.dailyBriefingTime &&
-        automation.lastBriefingSentDate !== todayKey
+        (automation.autoForecastEnabled || automation.dailyBriefingEnabled) &&
+        slots.includes(hhmm) &&
+        !alreadyRan
       ) {
+        setAutomation((prev) => ({
+          ...prev,
+          executedSlotsToday: [
+            ...(prev.executedSlotsToday || []).filter((k) => k.startsWith(todayKey)),
+            slotKey,
+          ],
+        }));
         void handleRunAiForecast({
           refreshWeatherFirst: true,
-          forceTriggerAgents: true,
-          pushBriefingAfter: true,
+          forceTriggerAgents:
+            automation.dailyBriefingEnabled || automation.autoTriggerAgents,
+          pushBriefingAfter: automation.dailyBriefingEnabled,
         });
-        return;
-      }
-
-      // 2. 周期定时预测（并按配置联动多 Agent）
-      if (automation.autoForecastEnabled) {
-        const lastMs = automation.lastForecastRunAt
-          ? new Date(automation.lastForecastRunAt).getTime()
-          : 0;
-        const intervalMs = automation.forecastIntervalMinutes * 60_000;
-        if (now.getTime() - lastMs >= intervalMs) {
-          void handleRunAiForecast({
-            refreshWeatherFirst: true,
-            forceTriggerAgents: automation.autoTriggerAgents,
-            pushBriefingAfter: false,
-          });
-        }
       }
     }, 15_000);
 
@@ -2839,7 +2835,7 @@ export function ReplenishWorkbench() {
                 </div>
                 <h3 className="mt-0.5 flex items-center gap-2 text-base font-semibold text-[#ececee]">
                   <Clock className="h-4 w-4 text-[#ceff00]" />
-                  定时预测与 08:00 晨报自动推送设置
+                  定时预测与晨报推送设置（每日最多 3 个时间点）
                 </h3>
               </div>
               <button
