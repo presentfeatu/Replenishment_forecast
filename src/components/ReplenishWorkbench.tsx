@@ -2053,38 +2053,33 @@ export function ReplenishWorkbench() {
                       ))}
                     </div>
                   </div>
+
+                  {/* 内嵌式突发场景一句话调参（无缝融入工作台内部） */}
+                  <CopilotBar
+                    state={state}
+                    scenario={scenario}
+                    horizonDays={horizonDays}
+                    activeOverrides={overrides}
+                    llmProtocol={llmProtocol}
+                    llmBaseUrl={llmBaseUrl}
+                    apiKey={apiKey}
+                    model={model}
+                    onApplyProposal={(nextOverrides, recScenario) => {
+                      setOverrides(nextOverrides);
+                      if (recScenario) setScenario(recScenario);
+                    }}
+                    onClearOverrides={() => {
+                      setOverrides([]);
+                      showToast("已清除突发场景调参，恢复标准公式预测。");
+                    }}
+                    onNotify={showToast}
+                  />
                 </div>
               )}
             </div>
           </div>
         </section>
         )}
-
-        {/* 突发场景副驾驶（仅在展开高级调参且有数据时显示） */}
-        {activeTab === "workbench" &&
-          sessionLoaded &&
-          state.skus.length > 0 &&
-          showAdvancedControls && (
-            <CopilotBar
-              state={state}
-              scenario={scenario}
-              horizonDays={horizonDays}
-              activeOverrides={overrides}
-              llmProtocol={llmProtocol}
-              llmBaseUrl={llmBaseUrl}
-              apiKey={apiKey}
-              model={model}
-              onApplyProposal={(nextOverrides, recScenario) => {
-                setOverrides(nextOverrides);
-                if (recScenario) setScenario(recScenario);
-              }}
-              onClearOverrides={() => {
-                setOverrides([]);
-                showToast("已清除副驾驶调参，恢复标准公式预测。");
-              }}
-              onNotify={showToast}
-            />
-          )}
 
         {/* 主内容区 */}
         <main className="mx-auto max-w-[1280px] px-6 py-8 sm:px-8">
