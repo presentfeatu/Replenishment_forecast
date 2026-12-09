@@ -15,7 +15,7 @@ interface OverviewPageProps {
 }
 
 const CORE_FACTS = [
-  { index: '01', value: 'V1 已交付', label: '流水真驱动 + 多 Agent 实机闭环' },
+  { index: '01', value: 'V1 已就绪', label: '可实机试跑 · 现开放首批 10 店免费试点' },
   { index: '02', value: '0 风险', label: '不换 POS · 前 4 周影子对照试点' },
   { index: '03', value: '↓ 90%+', label: 'V2 专用模型切换后 Token 降幅' },
   { index: '04', value: '2 类真客群', label: '闪电仓 + 10–200 店区域连锁' },
