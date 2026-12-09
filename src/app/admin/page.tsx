@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { DarkSelect } from "@/components/DarkSelect";
 import {
   AlertCircle,
   Check,
@@ -589,16 +590,16 @@ export default function AdminPage() {
                   placeholder="接收密钥的邮箱"
                   className="gd-input h-10 px-3 text-xs sm:col-span-2"
                 />
-                <select
+                <DarkSelect
                   value={newPlatform}
-                  onChange={(e) => setNewPlatform(e.target.value)}
-                  className="gd-input h-10 px-2.5 text-xs"
-                >
-                  <option value="qianniuhua">牵牛花</option>
-                  <option value="pospal">银豹</option>
-                  <option value="meituan_shangou">美团闪购</option>
-                  <option value="other">其他</option>
-                </select>
+                  onChange={setNewPlatform}
+                  options={[
+                    { value: "qianniuhua", label: "牵牛花" },
+                    { value: "pospal", label: "银豹" },
+                    { value: "meituan_shangou", label: "美团闪购" },
+                    { value: "other", label: "其他" },
+                  ]}
+                />
                 <button
                   type="submit"
                   disabled={creatingKey}
@@ -727,16 +728,16 @@ export default function AdminPage() {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="mb-1 block text-xs text-[#a0a0a8]">协议</label>
-                    <select
+                    <DarkSelect
                       value={llmProtocol}
-                      onChange={(e) =>
-                        setLlmProtocol(e.target.value as "openai" | "anthropic")
+                      onChange={(v) =>
+                        setLlmProtocol(v as "openai" | "anthropic")
                       }
-                      className="gd-input h-10 w-full px-3 text-xs"
-                    >
-                      <option value="openai">OpenAI 兼容</option>
-                      <option value="anthropic">Anthropic</option>
-                    </select>
+                      options={[
+                        { value: "openai", label: "OpenAI 兼容" },
+                        { value: "anthropic", label: "Anthropic" },
+                      ]}
+                    />
                   </div>
                   <div>
                     <label className="mb-1 block text-xs text-[#a0a0a8]">模型名称</label>

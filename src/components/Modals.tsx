@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { DarkSelect } from "@/components/DarkSelect";
 import { LlmProtocol } from "@/lib/llmClient";
 import {
   detectPresetAndMapping,
@@ -647,29 +648,33 @@ export function ImportDataModal({
                       ))}
                     </div>
 
-                    <div className="flex items-center gap-2 text-xs">
-                      <select
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <DarkSelect
                         value={dataKind}
-                        onChange={(e) =>
-                          setDataKind(e.target.value as "catalog_stock" | "sales")
+                        onChange={(v) =>
+                          setDataKind(v as "catalog_stock" | "sales")
                         }
-                        className="gd-input h-8 px-2 text-xs"
-                      >
-                        <option value="catalog_stock">数据类型：商品与库存表</option>
-                        <option value="sales">数据类型：销售流水明细</option>
-                      </select>
+                        size="sm"
+                        className="w-44"
+                        options={[
+                          { value: "catalog_stock", label: "数据类型：商品与库存表" },
+                          { value: "sales", label: "数据类型：销售流水明细" },
+                        ]}
+                      />
 
                       {dataKind === "catalog_stock" && (
-                        <select
+                        <DarkSelect
                           value={importMode}
-                          onChange={(e) =>
-                            setImportMode(e.target.value as "upsert" | "replace")
+                          onChange={(v) =>
+                            setImportMode(v as "upsert" | "replace")
                           }
-                          className="gd-input h-8 px-2 text-xs"
-                        >
-                          <option value="upsert">合并更新（保留历史流水）</option>
-                          <option value="replace">清空重建商品档案</option>
-                        </select>
+                          size="sm"
+                          className="w-44"
+                          options={[
+                            { value: "upsert", label: "合并更新（保留历史流水）" },
+                            { value: "replace", label: "清空重建商品档案" },
+                          ]}
+                        />
                       )}
                     </div>
                   </div>
@@ -682,27 +687,27 @@ export function ImportDataModal({
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                       {fields.map((f) => (
                         <div key={f.key} className="rounded bg-[#1d1d20] p-2">
-                          <label className="block text-[11px] text-[#a0a0a8]">
+                          <label className="mb-1 block text-[11px] text-[#a0a0a8]">
                             {f.label}
                             {f.required && <span className="text-[#ceff00]"> *</span>}
                           </label>
-                          <select
+                          <DarkSelect
                             value={mapping[f.key] || ""}
-                            onChange={(e) =>
+                            onChange={(val) =>
                               setMapping((prev) => ({
                                 ...prev,
-                                [f.key]: e.target.value,
+                                [f.key]: val,
                               }))
                             }
-                            className="gd-input mt-1 h-7 w-full px-1.5 text-[11px]"
-                          >
-                            <option value="">（忽略 / 自动补齐）</option>
-                            {currentSheet.headers.map((h) => (
-                              <option key={h} value={h}>
-                                {h}
-                              </option>
-                            ))}
-                          </select>
+                            size="sm"
+                            options={[
+                              { value: "", label: "（忽略 / 自动补齐）" },
+                              ...currentSheet.headers.map((h) => ({
+                                value: h,
+                                label: h,
+                              })),
+                            ]}
+                          />
                         </div>
                       ))}
                     </div>
@@ -761,17 +766,15 @@ export function ImportDataModal({
                 <>
                   <div>
                     <label className="mb-1 block text-xs text-[#a0a0a8]">商品 SKU</label>
-                    <select
+                    <DarkSelect
                       value={saleSku}
-                      onChange={(e) => setSaleSku(e.target.value)}
-                      className="gd-input h-10 w-full px-3 text-xs"
-                    >
-                      {skus.slice(0, 200).map((s) => (
-                        <option key={s.skuCode} value={s.skuCode}>
-                          {s.skuCode} · {s.name}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={setSaleSku}
+                      options={skus.slice(0, 200).map((s) => ({
+                        value: s.skuCode,
+                        label: `${s.skuCode} · ${s.name}`,
+                        badge: s.category,
+                      }))}
+                    />
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
@@ -797,19 +800,14 @@ export function ImportDataModal({
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="mb-1 block text-xs text-[#a0a0a8]">星期</label>
-                      <select
+                      <DarkSelect
                         value={saleWeekday}
-                        onChange={(e) => setSaleWeekday(e.target.value)}
-                        className="gd-input h-10 w-full px-3 text-xs"
-                      >
-                        {["周一", "周二", "周三", "周四", "周五", "周六", "周日"].map(
-                          (w) => (
-                            <option key={w} value={w}>
-                              {w}
-                            </option>
-                          )
+                        onChange={setSaleWeekday}
+                        placement="top"
+                        options={["周一", "周二", "周三", "周四", "周五", "周六", "周日"].map(
+                          (w) => ({ value: w, label: w })
                         )}
-                      </select>
+                      />
                     </div>
                     <div>
                       <label className="mb-1 block text-xs text-[#a0a0a8]">天气 / 事件</label>

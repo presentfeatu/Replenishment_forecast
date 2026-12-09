@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { DarkSelect } from "@/components/DarkSelect";
 import { Bell, Clock, Loader2, Play } from "lucide-react";
 
 export interface AutomationConfig {
@@ -56,25 +57,27 @@ export function AutomationBar({
                 onChange={(e) =>
                   onChange({ ...config, autoForecastEnabled: e.target.checked })
                 }
-                className="h-4 w-4 accent-[#0066cc]"
+                className="h-4 w-4 accent-[#ceff00]"
               />
               定时预测
             </label>
-            <select
-              value={config.forecastIntervalMinutes}
-              onChange={(e) =>
+            <DarkSelect
+              value={String(config.forecastIntervalMinutes)}
+              onChange={(val) =>
                 onChange({
                   ...config,
-                  forecastIntervalMinutes: Number(e.target.value),
+                  forecastIntervalMinutes: Number(val),
                 })
               }
-              className="rounded-full border border-[#29292e] bg-[#1d1d20] px-2.5 py-1 text-[12px] text-[#ececee]"
-            >
-              <option value={15}>每 15 分钟</option>
-              <option value={30}>每 30 分钟</option>
-              <option value={60}>每 1 小时</option>
-              <option value={120}>每 2 小时</option>
-            </select>
+              size="sm"
+              className="w-32"
+              options={[
+                { value: "15", label: "每 15 分钟" },
+                { value: "30", label: "每 30 分钟" },
+                { value: "60", label: "每 1 小时" },
+                { value: "120", label: "每 2 小时" },
+              ]}
+            />
             <label className="inline-flex cursor-pointer items-center gap-1.5 text-[12px] text-[#d4d4d8]">
               <input
                 type="checkbox"
@@ -82,7 +85,7 @@ export function AutomationBar({
                 onChange={(e) =>
                   onChange({ ...config, autoTriggerAgents: e.target.checked })
                 }
-                className="h-3.5 w-3.5 accent-[#0066cc]"
+                className="h-3.5 w-3.5 accent-[#ceff00]"
               />
               预测后自动联动多 Agent 推理
             </label>
