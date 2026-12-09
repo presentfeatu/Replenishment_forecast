@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Menu, X, ArrowUpRight, Terminal } from 'lucide-react';
+import { Menu, X, ArrowUpRight } from 'lucide-react';
 import type { PageView } from '../types/audience';
 import { SITE_CONFIG } from '../config/siteConfig';
 
@@ -26,12 +26,15 @@ export function Navbar({ currentView, onNavigate, onQuickContact }: NavbarProps)
           onClick={() => onNavigate('overview')}
           className="flex shrink-0 items-center gap-2.5 text-left"
         >
-          <div className="flex h-7 w-7 items-center justify-center rounded-[6px] border border-[#29292e] bg-[#1d1d20] text-[#ceff00]">
-            <Terminal className="h-3.5 w-3.5" />
-          </div>
-          <div className="flex items-center gap-2 font-mono text-sm font-semibold tracking-tight text-[#ececee]">
+          <span className="grid h-4 w-4 shrink-0 grid-cols-2 gap-[2px] p-[1px]">
+            <span className="rounded-[1px] bg-[#ececee]" />
+            <span className="rounded-[1px] bg-[#ceff00]" />
+            <span className="rounded-[1px] bg-[#4d4d55]" />
+            <span className="rounded-[1px] bg-[#ececee]" />
+          </span>
+          <div className="flex items-center gap-2 font-mono text-[15px] font-bold tracking-tight text-[#ececee]">
             <span>
-              fresh<span className="text-[#ceff00]">cast</span>.ai
+              Fresh<span className="text-[#ceff00]">Cast</span>
             </span>
             <span className="hidden border-l border-[#29292e] pl-2 font-sans text-xs font-medium text-[#a0a0a8] sm:inline">
               {SITE_CONFIG.brand.zhName}
