@@ -43,13 +43,13 @@ export function AutomationBar({
   onRunNowWithPush,
 }: AutomationBarProps) {
   return (
-    <div className="rounded-[16px] border border-[#e0e0e0] bg-[#fafafc] px-5 py-4">
+    <div className="rounded-[16px] border border-[#29292e] bg-[#232327] px-5 py-4">
       <div className="flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-[13px]">
           {/* 定时预测 + 联动多 Agent */}
           <div className="flex flex-wrap items-center gap-2.5">
-            <Clock className="h-4 w-4 text-[#0066cc]" />
-            <label className="inline-flex cursor-pointer items-center gap-2 font-semibold text-[#1d1d1f]">
+            <Clock className="h-4 w-4 text-[#ceff00]" />
+            <label className="inline-flex cursor-pointer items-center gap-2 font-semibold text-[#ececee]">
               <input
                 type="checkbox"
                 checked={config.autoForecastEnabled}
@@ -68,14 +68,14 @@ export function AutomationBar({
                   forecastIntervalMinutes: Number(e.target.value),
                 })
               }
-              className="rounded-full border border-[#e0e0e0] bg-white px-2.5 py-1 text-[12px] text-[#1d1d1f]"
+              className="rounded-full border border-[#29292e] bg-[#1d1d20] px-2.5 py-1 text-[12px] text-[#ececee]"
             >
               <option value={15}>每 15 分钟</option>
               <option value={30}>每 30 分钟</option>
               <option value={60}>每 1 小时</option>
               <option value={120}>每 2 小时</option>
             </select>
-            <label className="inline-flex cursor-pointer items-center gap-1.5 text-[12px] text-[#333333]">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 text-[12px] text-[#d4d4d8]">
               <input
                 type="checkbox"
                 checked={config.autoTriggerAgents}
@@ -92,8 +92,8 @@ export function AutomationBar({
 
           {/* 每日 08:00 定时晨报推送 */}
           <div className="flex flex-wrap items-center gap-2.5">
-            <Bell className="h-4 w-4 text-[#0066cc]" />
-            <label className="inline-flex cursor-pointer items-center gap-2 font-semibold text-[#1d1d1f]">
+            <Bell className="h-4 w-4 text-[#ceff00]" />
+            <label className="inline-flex cursor-pointer items-center gap-2 font-semibold text-[#ececee]">
               <input
                 type="checkbox"
                 checked={config.dailyBriefingEnabled}
@@ -110,9 +110,9 @@ export function AutomationBar({
               onChange={(e) =>
                 onChange({ ...config, dailyBriefingTime: e.target.value || "08:00" })
               }
-              className="rounded-full border border-[#e0e0e0] bg-white px-2.5 py-1 text-[12px] text-[#1d1d1f] tabular-nums"
+              className="rounded-full border border-[#29292e] bg-[#1d1d20] px-2.5 py-1 text-[12px] text-[#ececee] tabular-nums"
             />
-            <span className="text-[11px] text-[#7a7a7a]">
+            <span className="text-[11px] text-[#82828b]">
               {hasWebhook ? "已连飞书/企微 Webhook" : "未配 Webhook（将模拟推送）"}
             </span>
           </div>
@@ -120,12 +120,12 @@ export function AutomationBar({
 
         <div className="flex flex-wrap items-center gap-3">
           {pipelineStage ? (
-            <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#0066cc]">
+            <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#ceff00]">
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
               {pipelineStage}
             </span>
           ) : (
-            <span className="text-[11px] text-[#7a7a7a] tabular-nums">
+            <span className="text-[11px] text-[#82828b] tabular-nums">
               {config.lastBriefingRunAt
                 ? `上次晨报：${new Date(config.lastBriefingRunAt).toLocaleTimeString("zh-CN")}`
                 : config.lastForecastRunAt

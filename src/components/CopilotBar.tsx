@@ -161,7 +161,7 @@ export function CopilotBar({
         {/* Apple search-input 胶囊输入框 + primary pill CTA */}
         <div className="mt-6 flex flex-col gap-3 sm:flex-row">
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-[#7a7a7a]" />
+            <Search className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-[#82828b]" />
             <input
               type="text"
               value={instruction}
@@ -170,7 +170,7 @@ export function CopilotBar({
                 if (e.key === "Enter") handleSubmit();
               }}
               placeholder="例如：明天台风但园区有大型招聘会，咖啡和鲜食怎么调？"
-              className="h-[44px] w-full rounded-full border border-white/15 bg-white pr-5 pl-11 text-[15px] text-[#1d1d1f] placeholder:text-[#7a7a7a]"
+              className="h-[44px] w-full rounded-full border border-white/15 bg-[#1d1d20] pr-5 pl-11 text-[15px] text-[#ececee] placeholder:text-[#82828b]"
             />
           </div>
           <button

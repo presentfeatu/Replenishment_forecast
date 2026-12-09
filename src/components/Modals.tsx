@@ -1,13 +1,36 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { LlmProtocol } from "@/lib/llmClient";
-import { SkuItem } from "@/types/inventory";
-import { KeyRound, PlusCircle, Upload, X } from "lucide-react";
+import {
+  detectPresetAndMapping,
+  parseWorkbookBuffer,
+  transformCatalogStockRows,
+  transformSalesRows,
+  type ParsedWorkbook,
+} from "@/lib/excelAdapters";
+import type {
+  PlatformPresetKey,
+  SalesRecord,
+  SkuItem,
+} from "@/types/inventory";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Download,
+  FileSpreadsheet,
+  KeyRound,
+  Link2,
+  PlusCircle,
+  Upload,
+  X,
+} from "lucide-react";
 
 interface SettingsModalProps {
   open: boolean;
   onClose: () => void;
+  role?: "admin" | "tenant" | "demo";
   protocol: LlmProtocol;
   baseUrl: string;
   apiKey: string;
@@ -36,6 +59,7 @@ const CLAUDE_MODEL_PRESETS = [
 export function SettingsModal({
   open,
   onClose,
+  role = "demo",
   protocol,
   baseUrl,
   apiKey,
@@ -64,6 +88,8 @@ export function SettingsModal({
 
   if (!open) return null;
 
+  const isAdmin = role === "admin";
+
   const handleProtocolSwitch = (next: LlmProtocol) => {
     setLocalProtocol(next);
     if (next === "anthropic") {
@@ -87,193 +113,196 @@ export function SettingsModal({
     localProtocol === "anthropic" ? CLAUDE_MODEL_PRESETS : OPENAI_MODEL_PRESETS;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-sm">
-      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-[18px] border border-[#e0e0e0] bg-white p-6">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+      <div className="gd-card max-h-[90vh] w-full max-w-lg overflow-y-auto p-6">
         <div className="flex items-center justify-between">
-          <h3 className="flex items-center gap-2 text-[21px] leading-[1.19] font-semibold tracking-[-0.2px] text-[#1d1d1f]">
-            <KeyRound className="h-5 w-5 text-[#0066cc]" />
-            大模型 API 与推送配置
-          </h3>
+          <div>
+            <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#ceff00]">
+              SETTINGS // {isAdmin ? "GLOBAL ADMIN" : "TENANT WEBHOOK"}
+            </div>
+            <h3 className="mt-1 flex items-center gap-2 text-lg font-semibold text-[#ececee]">
+              <KeyRound className="h-4 w-4 text-[#ceff00]" />
+              {isAdmin ? "全局大模型与推送配置" : "本店推送 Webhook 配置"}
+            </h3>
+          </div>
           <button
             onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-[#f5f5f7] text-[#1d1d1f] transition active:scale-95"
+            className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#26262a] text-[#a0a0a8] transition hover:text-[#ececee]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <p className="mt-2 text-[13px] leading-[1.45] text-[#7a7a7a]">
-          支持通用 <strong>OpenAI 兼容协议</strong> 与 <strong>Anthropic 协议</strong>，可自由填写任意中转或官方 Base URL、API Key 与模型名称。保存后将同步至服务端，公网其他访客登录后也可直接使用。
-        </p>
-
-        {hasServerApiKey && (
-          <div className="mt-3 rounded-[11px] border border-[#0066cc]/25 bg-[#0066cc]/[0.06] px-3.5 py-2.5 text-[12px] text-[#0066cc]">
-            服务端已配置共享 API Key（<span className="font-mono">{maskedServerApiKey || "****"}</span>），所有访客可直接使用；此处留空保存将保留原 Key，输入新值可覆盖。
+        {!isAdmin && (
+          <div className="mt-4 rounded-[8px] border border-[#29292e] bg-[#161618] px-3.5 py-2.5 text-xs text-[#a0a0a8]">
+            大模型算力已由平台服务端统一托管（
+            {hasServerApiKey || hasEnvApiKey ? (
+              <span className="text-[#22c55e]">已就绪 · {model}</span>
+            ) : (
+              <span className="text-[#f59e0b]">本地气象弹性模式</span>
+            )}
+            ）。您只需在此配置专属企微/飞书群机器人 Webhook，不同租户推送完全隔离。
           </div>
         )}
 
-        {hasEnvApiKey && !hasServerApiKey && (
-          <div className="mt-3 rounded-[11px] bg-[#f5f5f7] px-3.5 py-2.5 text-[12px] text-[#1d1d1f]">
-            服务端 .env.local 已配置 API Key（此处留空将自动使用服务端配置）。
-          </div>
-        )}
-
-        <div className="mt-4 space-y-4">
-          {/* 协议切换 */}
-          <div>
-            <label className="mb-1.5 block text-[13px] font-semibold text-[#1d1d1f]">
-              接口协议
-            </label>
-            <div className="flex gap-2 rounded-full bg-[#f5f5f7] p-1 text-[13px]">
-              <button
-                type="button"
-                onClick={() => handleProtocolSwitch("openai")}
-                className={`flex-1 rounded-full py-2 transition ${
-                  localProtocol === "openai"
-                    ? "bg-white font-semibold text-[#1d1d1f] ring-2 ring-[#0071e3]"
-                    : "text-[#7a7a7a]"
-                }`}
-              >
-                OpenAI 兼容 (/chat/completions)
-              </button>
-              <button
-                type="button"
-                onClick={() => handleProtocolSwitch("anthropic")}
-                className={`flex-1 rounded-full py-2 transition ${
-                  localProtocol === "anthropic"
-                    ? "bg-white font-semibold text-[#1d1d1f] ring-2 ring-[#0071e3]"
-                    : "text-[#7a7a7a]"
-                }`}
-              >
-                Anthropic 协议 (/v1/messages)
-              </button>
+        {isAdmin && (
+          <div className="mt-4 space-y-4">
+            <div className="rounded-[8px] border border-[#ceff00]/30 bg-[#ceff00]/[0.06] px-3.5 py-2.5 text-xs text-[#ececee]">
+              {hasServerApiKey
+                ? `全局共享 Key 已托管（${maskedServerApiKey || "****"}），留空保存将保留原 Key。`
+                : hasEnvApiKey
+                ? "当前使用服务端环境变量 API Key。"
+                : "尚未配置全局 API Key，填写后所有试用客户将直接使用实时 AI 推理。"}
             </div>
-          </div>
 
-          {/* 自定义 Base URL */}
-          <div>
-            <label className="mb-1 block text-[13px] font-semibold text-[#1d1d1f]">
-              API Base URL（自定义地址）
-            </label>
-            <input
-              type="url"
-              value={localBaseUrl}
-              onChange={(e) => setLocalBaseUrl(e.target.value)}
-              placeholder={
-                localProtocol === "anthropic"
-                  ? "https://api.anthropic.com 或中转站地址"
-                  : "https://platform.shuyanai.com/v1"
-              }
-              className="h-[42px] w-full rounded-[11px] border border-[#e0e0e0] bg-white px-3.5 text-[14px] text-[#1d1d1f]"
-            />
-            <p className="mt-1 text-[11px] text-[#7a7a7a]">
-              {localProtocol === "anthropic"
-                ? "自动补齐 /v1/messages，使用 x-api-key + anthropic-version 鉴权。"
-                : "自动补齐 /v1/chat/completions，使用 Authorization: Bearer 鉴权。"}
-            </p>
-          </div>
-
-          {/* API Key */}
-          <div>
-            <label className="mb-1 block text-[13px] font-semibold text-[#1d1d1f]">
-              API Key
-            </label>
-            <input
-              type="password"
-              value={localKey}
-              onChange={(e) => setLocalKey(e.target.value)}
-              placeholder={
-                hasServerApiKey
-                  ? "已配置服务端共享 Key（留空保持不变，填新值覆盖）"
-                  : "sk-xxxxxxxxxxxxxxxxxxxxxxxx"
-              }
-              className="h-[42px] w-full rounded-[11px] border border-[#e0e0e0] bg-white px-3.5 text-[14px] text-[#1d1d1f]"
-            />
-          </div>
-
-          {/* 模型名称（自由输入 + 快捷芯片） */}
-          <div>
-            <label className="mb-1 block text-[13px] font-semibold text-[#1d1d1f]">
-              模型名称（Model ID）
-            </label>
-            <input
-              type="text"
-              value={localModel}
-              onChange={(e) => setLocalModel(e.target.value)}
-              placeholder={
-                localProtocol === "anthropic"
-                  ? "claude-3-5-sonnet-20241022"
-                  : "deepseek-v4.1-flash"
-              }
-              className="h-[42px] w-full rounded-[11px] border border-[#e0e0e0] bg-white px-3.5 text-[14px] text-[#1d1d1f]"
-            />
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {presets.map((p) => (
+            <div>
+              <label className="mb-1.5 block font-mono text-[11px] uppercase text-[#a0a0a8]">
+                接口协议
+              </label>
+              <div className="grid grid-cols-2 gap-1 rounded-[8px] border border-[#29292e] bg-[#161618] p-1 text-xs">
                 <button
-                  key={p}
                   type="button"
-                  onClick={() => setLocalModel(p)}
-                  className={`rounded-full px-2.5 py-1 text-[11px] transition ${
-                    localModel === p
-                      ? "bg-[#1d1d1f] text-white"
-                      : "bg-[#f5f5f7] text-[#333333] hover:bg-[#e8e8ed]"
+                  onClick={() => handleProtocolSwitch("openai")}
+                  className={`rounded-[6px] py-2 font-medium transition ${
+                    localProtocol === "openai"
+                      ? "bg-[#ceff00] text-[#161618]"
+                      : "text-[#a0a0a8] hover:text-[#ececee]"
                   }`}
                 >
-                  {p}
+                  OpenAI 兼容
                 </button>
-              ))}
+                <button
+                  type="button"
+                  onClick={() => handleProtocolSwitch("anthropic")}
+                  className={`rounded-[6px] py-2 font-medium transition ${
+                    localProtocol === "anthropic"
+                      ? "bg-[#ceff00] text-[#161618]"
+                      : "text-[#a0a0a8] hover:text-[#ececee]"
+                  }`}
+                >
+                  Anthropic 协议
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs text-[#a0a0a8]">API Base URL</label>
+              <input
+                type="url"
+                value={localBaseUrl}
+                onChange={(e) => setLocalBaseUrl(e.target.value)}
+                className="gd-input h-10 w-full px-3 font-mono text-xs"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs text-[#a0a0a8]">API Key</label>
+              <input
+                type="password"
+                value={localKey}
+                onChange={(e) => setLocalKey(e.target.value)}
+                placeholder={hasServerApiKey ? "留空保持不变，填新值覆盖" : "sk-..."}
+                className="gd-input h-10 w-full px-3 font-mono text-xs"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs text-[#a0a0a8]">模型 ID</label>
+              <input
+                type="text"
+                value={localModel}
+                onChange={(e) => setLocalModel(e.target.value)}
+                className="gd-input h-10 w-full px-3 font-mono text-xs"
+              />
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {presets.map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setLocalModel(p)}
+                    className={`rounded px-2 py-1 font-mono text-[11px] transition ${
+                      localModel === p
+                        ? "bg-[#ceff00] text-[#161618] font-semibold"
+                        : "bg-[#26262a] text-[#a0a0a8] hover:text-[#ececee]"
+                    }`}
+                  >
+                    {p}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
+        )}
 
-          {/* 企微/飞书 Webhook */}
-          <div>
-            <label className="mb-1 block text-[13px] font-semibold text-[#1d1d1f]">
-              企业微信 / 飞书群机器人 Webhook（可选）
-            </label>
-            <input
-              type="text"
-              value={localWebhook}
-              onChange={(e) => setLocalWebhook(e.target.value)}
-              placeholder="https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=..."
-              className="h-[42px] w-full rounded-[11px] border border-[#e0e0e0] bg-white px-3.5 text-[13px] text-[#1d1d1f]"
-            />
-          </div>
+        <div className="mt-4">
+          <label className="mb-1 block text-xs font-medium text-[#a0a0a8]">
+            企业微信 / 飞书群机器人 Webhook（选填）
+          </label>
+          <input
+            type="text"
+            value={localWebhook}
+            onChange={(e) => setLocalWebhook(e.target.value)}
+            placeholder="https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=..."
+            className="gd-input h-10 w-full px-3 font-mono text-xs"
+          />
         </div>
 
-        <div className="mt-6 flex justify-end gap-2.5">
-          <button
-            onClick={onClose}
-            className="apple-btn-pearl px-4 py-2 text-[14px]"
-          >
-            取消
-          </button>
-          <button
-            disabled={saving}
-            onClick={async () => {
-              await onSave({
-                protocol: localProtocol,
-                baseUrl: localBaseUrl.trim(),
-                apiKey: localKey.trim(),
-                model: localModel.trim(),
-                webhookUrl: localWebhook.trim(),
-              });
-              onClose();
-            }}
-            className="apple-btn-primary px-6 py-2 text-[14px] disabled:opacity-50"
-          >
-            {saving ? "同步保存中…" : "保存并同步服务端"}
-          </button>
+        <div className="mt-6 flex items-center justify-between gap-2.5 border-t border-[#29292e] pt-4">
+          {isAdmin ? (
+            <Link
+              href="/admin"
+              className="font-mono text-xs text-[#ceff00] hover:underline"
+            >
+              前往 /admin 管理密钥 →
+            </Link>
+          ) : (
+            <span className="text-[11px] text-[#82828b]">配置仅对当前租户生效</span>
+          )}
+          <div className="flex gap-2">
+            <button
+              onClick={onClose}
+              className="gd-btn-secondary px-4 py-2 text-xs"
+            >
+              取消
+            </button>
+            <button
+              disabled={saving}
+              onClick={async () => {
+                await onSave({
+                  protocol: localProtocol,
+                  baseUrl: localBaseUrl.trim(),
+                  apiKey: localKey.trim(),
+                  model: localModel.trim(),
+                  webhookUrl: localWebhook.trim(),
+                });
+                onClose();
+              }}
+              className="gd-btn-primary px-5 py-2 text-xs disabled:opacity-50"
+            >
+              {saving ? "保存中…" : "保存配置"}
+            </button>
+          </div>
         </div>
       </div>
     </div>
   );
 }
 
+export interface ImportedWarehousePayload {
+  mode: "upsert" | "replace";
+  warehouseBatches: Array<{
+    warehouseName?: string;
+    skus?: SkuItem[];
+    sales?: SalesRecord[];
+  }>;
+  summaryText: string;
+}
+
 interface ImportDataModalProps {
   open: boolean;
   onClose: () => void;
   skus: SkuItem[];
-  onImportStockCsv: (csvText: string) => void;
+  onImportExcelBatches: (payload: ImportedWarehousePayload) => Promise<void> | void;
   onAppendSales: (
     rows: Array<{
       date: string;
@@ -285,235 +314,595 @@ interface ImportDataModalProps {
   ) => void;
 }
 
-const SAMPLE_STOCK_CSV = `skuCode,onHandQty,inTransitQty,remainingShelfDays
-SKU-1001,10,0,540
-SKU-1002,4,0,290
-SKU-2001,2,0,1
-SKU-2002,1,0,1
-SKU-3001,42,0,2
-SKU-5001,15,0,1`;
+const CATALOG_MAPPING_FIELDS: Array<{ key: string; label: string; required?: boolean }> = [
+  { key: "skuCode", label: "商品编码 / SKU", required: true },
+  { key: "barcode", label: "69 条码" },
+  { key: "name", label: "商品名称", required: true },
+  { key: "category", label: "商品分类" },
+  { key: "warehouseName", label: "仓库 / 门店名称" },
+  { key: "onHandQty", label: "可用 / 当前库存", required: true },
+  { key: "inTransitQty", label: "在途库存" },
+  { key: "casePack", label: "箱规 / 包装数" },
+  { key: "spec", label: "规格（自动提取箱规）" },
+  { key: "price", label: "售价" },
+  { key: "cost", label: "进货 / 成本价" },
+  { key: "shelfLifeDays", label: "保质期天数" },
+];
+
+const SALES_MAPPING_FIELDS: Array<{ key: string; label: string; required?: boolean }> = [
+  { key: "date", label: "成交 / 下单时间", required: true },
+  { key: "skuCode", label: "商品编码 / 条码", required: true },
+  { key: "skuName", label: "商品名称" },
+  { key: "qty", label: "销售数量", required: true },
+  { key: "revenue", label: "实收 / 销售额" },
+  { key: "orderStatus", label: "订单状态（过滤退款）" },
+  { key: "warehouseName", label: "仓库 / 门店名称" },
+];
 
 export function ImportDataModal({
   open,
   onClose,
   skus,
-  onImportStockCsv,
+  onImportExcelBatches,
   onAppendSales,
 }: ImportDataModalProps) {
-  const [mode, setMode] = useState<"sales" | "stock">("sales");
-  const [stockCsv, setStockCsv] = useState(SAMPLE_STOCK_CSV);
+  const [tab, setTab] = useState<"excel" | "manual" | "connectors">("excel");
+  const [preset, setPreset] = useState<PlatformPresetKey>("qianniuhua");
+  const [importMode, setImportMode] = useState<"upsert" | "replace">("upsert");
 
-  const [saleSku, setSaleSku] = useState("SKU-2002");
-  const [saleQty, setSaleQty] = useState(55);
-  const [saleDate, setSaleDate] = useState("2026-12-04");
-  const [saleWeekday, setSaleWeekday] = useState("周五");
+  const [fileName, setFileName] = useState("");
+  const [workbook, setWorkbook] = useState<ParsedWorkbook | null>(null);
+  const [selectedSheet, setSelectedSheet] = useState("");
+  const [dataKind, setDataKind] = useState<"catalog_stock" | "sales">("catalog_stock");
+  const [mapping, setMapping] = useState<Record<string, string>>({});
+  const [parseError, setParseError] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
+
+  // Quick manual single-sale entry
+  const [saleSku, setSaleSku] = useState(skus[0]?.skuCode || "");
+  const [saleQty, setSaleQty] = useState(25);
+  const [saleDate, setSaleDate] = useState(new Date().toISOString().slice(0, 10));
+  const [saleWeekday, setSaleWeekday] = useState("周三");
   const [saleWeather, setSaleWeather] = useState("多云 25℃");
+
+  useEffect(() => {
+    if (skus.length > 0 && !skus.some((s) => s.skuCode === saleSku)) {
+      setSaleSku(skus[0].skuCode);
+    }
+  }, [skus, saleSku]);
 
   if (!open) return null;
 
-  const handleStockFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") setStockCsv(reader.result);
-    };
-    reader.readAsText(file, "utf-8");
+  const applySheetDetection = (
+    wb: ParsedWorkbook,
+    sheetName: string,
+    preferred: PlatformPresetKey
+  ) => {
+    const sheet = wb.sheets[sheetName];
+    if (!sheet) return;
+    const detected = detectPresetAndMapping(sheet.headers, preferred);
+    setSelectedSheet(sheetName);
+    setDataKind(detected.dataKind);
+    setMapping(detected.mapping);
   };
 
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setParseError(null);
+    setFileName(file.name);
+    try {
+      const buf = await file.arrayBuffer();
+      const parsed = parseWorkbookBuffer(buf);
+      if (parsed.sheetNames.length === 0) {
+        setParseError("未在文件中检测到有效工作表");
+        return;
+      }
+      setWorkbook(parsed);
+      applySheetDetection(parsed, parsed.sheetNames[0], preset);
+    } catch {
+      setParseError("文件解析失败，请确认上传的是标准 .xlsx / .xls / .csv 表格");
+    }
+  };
+
+  const currentSheet = workbook && selectedSheet ? workbook.sheets[selectedSheet] : null;
+
+  const handleConfirmExcelImport = async () => {
+    if (!workbook || !currentSheet || importing) return;
+    setImporting(true);
+    setParseError(null);
+    try {
+      // 如果一个工作簿同时包含 2 个 Sheet（例如“商品与库存” + “销售明细”），允许一次性合并导入！
+      const warehouseBatchMap = new Map<
+        string,
+        { warehouseName?: string; skus?: SkuItem[]; sales?: SalesRecord[] }
+      >();
+      const notes: string[] = [];
+
+      const ensureBucket = (whName: string) => {
+        const key = whName.trim();
+        let b = warehouseBatchMap.get(key);
+        if (!b) {
+          b = { warehouseName: key || undefined };
+          warehouseBatchMap.set(key, b);
+        }
+        return b;
+      };
+
+      const processSheet = (
+        sheetRows: Record<string, unknown>[],
+        kind: "catalog_stock" | "sales",
+        colMap: Record<string, string>
+      ) => {
+        if (kind === "catalog_stock") {
+          const res = transformCatalogStockRows(sheetRows, colMap);
+          for (const [wh, list] of Object.entries(res.byWarehouse)) {
+            const b = ensureBucket(wh);
+            b.skus = [...(b.skus || []), ...list];
+          }
+          if (res.repairedBarcodes > 0) {
+            notes.push(`自动修复 ${res.repairedBarcodes} 个科学计数法条码`);
+          }
+        } else {
+          const res = transformSalesRows(sheetRows, colMap);
+          for (const [wh, list] of Object.entries(res.byWarehouse)) {
+            const b = ensureBucket(wh);
+            b.sales = [...(b.sales || []), ...list];
+          }
+          if (res.filteredRefundRows > 0) {
+            notes.push(`自动剔除 ${res.filteredRefundRows} 条退款/取消单`);
+          }
+        }
+      };
+
+      // 先处理当前用户确认映射的 Sheet
+      processSheet(currentSheet.rows, dataKind, mapping);
+
+      // 若同一工作簿还有其他互补 Sheet（如仿真包里的第 2 张销售流水 Sheet），自动识别一并导入
+      for (const otherName of workbook.sheetNames) {
+        if (otherName === selectedSheet) continue;
+        const other = workbook.sheets[otherName];
+        if (!other || other.rows.length === 0) continue;
+        const det = detectPresetAndMapping(other.headers, preset);
+        if (det.dataKind !== dataKind) {
+          processSheet(other.rows, det.dataKind, det.mapping);
+          notes.push(`已联动导入同文件「${otherName}」`);
+        }
+      }
+
+      const warehouseBatches = Array.from(warehouseBatchMap.values());
+      if (warehouseBatches.length === 0) {
+        setParseError("未识别到有效商品或流水行，请检查下方列映射");
+        setImporting(false);
+        return;
+      }
+
+      await onImportExcelBatches({
+        mode: importMode,
+        warehouseBatches,
+        summaryText: notes.join(" · "),
+      });
+      setImporting(false);
+      onClose();
+    } catch (err) {
+      setParseError(err instanceof Error ? err.message : "导入失败");
+      setImporting(false);
+    }
+  };
+
+  const fields =
+    dataKind === "catalog_stock" ? CATALOG_MAPPING_FIELDS : SALES_MAPPING_FIELDS;
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-lg rounded-[18px] border border-[#e0e0e0] bg-white p-6">
-        <div className="flex items-center justify-between">
-          <h3 className="flex items-center gap-2 text-[21px] leading-[1.19] font-semibold tracking-[-0.2px] text-[#1d1d1f]">
-            <Upload className="h-5 w-5 text-[#0066cc]" />
-            录入流水 / 导入数据
-          </h3>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+      <div className="gd-card flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden">
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-[#29292e] px-6 py-4">
+          <div>
+            <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#ceff00]">
+              DATA IMPORT // EXCEL &amp; MULTI-WAREHOUSE
+            </div>
+            <h3 className="mt-0.5 flex items-center gap-2 text-lg font-semibold text-[#ececee]">
+              <FileSpreadsheet className="h-4 w-4 text-[#ceff00]" />
+              多平台 Excel 智能导入向导
+            </h3>
+          </div>
           <button
             onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-[#f5f5f7] text-[#1d1d1f] transition active:scale-95"
+            className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#26262a] text-[#a0a0a8] hover:text-[#ececee]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Apple 分段胶囊切换 */}
-        <div className="mt-4 flex gap-2 rounded-full bg-[#f5f5f7] p-1 text-[13px]">
-          <button
-            onClick={() => setMode("sales")}
-            className={`flex-1 rounded-full py-2 transition ${
-              mode === "sales"
-                ? "bg-white font-semibold text-[#1d1d1f] ring-2 ring-[#0071e3]"
-                : "text-[#7a7a7a]"
-            }`}
-          >
-            录入新销售流水（联动预测均值）
-          </button>
-          <button
-            onClick={() => setMode("stock")}
-            className={`flex-1 rounded-full py-2 transition ${
-              mode === "stock"
-                ? "bg-white font-semibold text-[#1d1d1f] ring-2 ring-[#0071e3]"
-                : "text-[#7a7a7a]"
-            }`}
-          >
-            批量导入盘点库存 CSV
-          </button>
+        {/* Sub-tabs */}
+        <div className="flex gap-1.5 border-b border-[#29292e] bg-[#161618] px-6 py-2.5 text-xs">
+          {[
+            { id: "excel" as const, label: "原生 Excel / CSV 批量导入（支持 5,000+ SKU）" },
+            { id: "manual" as const, label: "单条补录销售流水" },
+            { id: "connectors" as const, label: "平台 API 连接器" },
+          ].map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              className={`rounded-[7px] px-3 py-1.5 font-medium transition ${
+                tab === t.id
+                  ? "bg-[#ceff00] text-[#161618] font-semibold"
+                  : "text-[#a0a0a8] hover:text-[#ececee]"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
         </div>
 
-        {mode === "sales" ? (
-          <div className="mt-5 space-y-3.5">
-            <p className="text-[14px] leading-[1.43] text-[#7a7a7a]">
-              录入新的日常销售流水后，银豹引擎将重新聚合该 SKU 的近 3 日 / 近 7 日流水均值，实时刷新预测与订货箱数。
-            </p>
-            <div>
-              <label className="mb-1 block text-[13px] font-semibold text-[#1d1d1f]">
-                商品 SKU
-              </label>
-              <select
-                value={saleSku}
-                onChange={(e) => setSaleSku(e.target.value)}
-                className="h-[42px] w-full rounded-[11px] border border-[#e0e0e0] bg-white px-3.5 text-[14px] text-[#1d1d1f]"
-              >
-                {skus.map((s) => (
-                  <option key={s.skuCode} value={s.skuCode}>
-                    {s.skuCode} · {s.name}（{s.isShortShelfLife ? "极短保" : s.category}）
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
+        <div className="flex-1 overflow-y-auto px-6 py-5">
+          {tab === "excel" && (
+            <div className="space-y-5">
+              {/* Step 1: Platform preset + downloadable sample kits */}
               <div>
-                <label className="mb-1 block text-[13px] font-semibold text-[#1d1d1f]">
-                  当日销量（件）
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  value={saleQty}
-                  onChange={(e) => setSaleQty(Number(e.target.value))}
-                  className="h-[42px] w-full rounded-[11px] border border-[#e0e0e0] px-3.5 text-[14px] text-[#1d1d1f]"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-[13px] font-semibold text-[#1d1d1f]">
-                  销售日期
-                </label>
-                <input
-                  type="date"
-                  value={saleDate}
-                  onChange={(e) => setSaleDate(e.target.value)}
-                  className="h-[42px] w-full rounded-[11px] border border-[#e0e0e0] px-3.5 text-[14px] text-[#1d1d1f]"
-                />
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="mb-1 block text-[13px] font-semibold text-[#1d1d1f]">
-                  星期
-                </label>
-                <select
-                  value={saleWeekday}
-                  onChange={(e) => setSaleWeekday(e.target.value)}
-                  className="h-[42px] w-full rounded-[11px] border border-[#e0e0e0] bg-white px-3.5 text-[14px] text-[#1d1d1f]"
-                >
-                  {["周一", "周二", "周三", "周四", "周五", "周六", "周日"].map((w) => (
-                    <option key={w} value={w}>
-                      {w}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="mb-1 block text-[13px] font-semibold text-[#1d1d1f]">
-                  天气 / 事件
-                </label>
-                <input
-                  type="text"
-                  value={saleWeather}
-                  onChange={(e) => setSaleWeather(e.target.value)}
-                  placeholder="多云 25℃"
-                  className="h-[42px] w-full rounded-[11px] border border-[#e0e0e0] px-3.5 text-[14px] text-[#1d1d1f]"
-                />
-              </div>
-            </div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#a0a0a8]">
+                    01 // 选择数据来源系统
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                    <span className="text-[#82828b]">下载仿真样本:</span>
+                    <a
+                      href="/api/samples/qianniuhua"
+                      className="inline-flex items-center gap-1 rounded border border-[#29292e] bg-[#232327] px-2 py-0.5 text-[#ceff00] hover:border-[#ceff00]/50"
+                    >
+                      <Download className="h-3 w-3" />
+                      牵牛花.xlsx
+                    </a>
+                    <a
+                      href="/api/samples/pospal"
+                      className="inline-flex items-center gap-1 rounded border border-[#29292e] bg-[#232327] px-2 py-0.5 text-[#ececee] hover:border-[#383840]"
+                    >
+                      <Download className="h-3 w-3" />
+                      银豹.xlsx
+                    </a>
+                    <a
+                      href="/api/samples/meituan_shangou"
+                      className="inline-flex items-center gap-1 rounded border border-[#29292e] bg-[#232327] px-2 py-0.5 text-[#ececee] hover:border-[#383840]"
+                    >
+                      <Download className="h-3 w-3" />
+                      美团闪购.xlsx
+                    </a>
+                  </div>
+                </div>
 
-            <div className="mt-6 flex justify-end gap-2.5 pt-2">
-              <button
-                onClick={onClose}
-                className="apple-btn-pearl px-4 py-2 text-[14px]"
-              >
-                取消
-              </button>
-              <button
-                onClick={() => {
-                  onAppendSales([
-                    {
-                      date: saleDate,
-                      weekday: saleWeekday,
-                      weather: saleWeather,
-                      skuCode: saleSku,
-                      qty: Math.max(0, Math.round(saleQty)),
-                    },
-                  ]);
-                  onClose();
-                }}
-                className="apple-btn-primary inline-flex items-center gap-1.5 px-5 py-2 text-[14px]"
-              >
-                <PlusCircle className="h-4 w-4" />
-                写入流水并重算
-              </button>
+                <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {[
+                    { key: "qianniuhua" as const, title: "美团牵牛花", sub: "闪电仓主流" },
+                    { key: "pospal" as const, title: "银豹 PosPal", sub: "便利店收银" },
+                    { key: "meituan_shangou" as const, title: "美团闪购", sub: "商家后台导出" },
+                    { key: "custom" as const, title: "自定义表格", sub: "手动列映射" },
+                  ].map((p) => (
+                    <button
+                      key={p.key}
+                      type="button"
+                      onClick={() => {
+                        setPreset(p.key);
+                        if (workbook && selectedSheet) {
+                          applySheetDetection(workbook, selectedSheet, p.key);
+                        }
+                      }}
+                      className={`rounded-[8px] border p-3 text-left transition ${
+                        preset === p.key
+                          ? "border-[#ceff00] bg-[#ceff00]/[0.08]"
+                          : "border-[#29292e] bg-[#161618] hover:border-[#383840]"
+                      }`}
+                    >
+                      <div className="text-xs font-semibold text-[#ececee]">
+                        {p.title}
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-[#82828b]">{p.sub}</div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Step 2: File Dropzone */}
+              <div>
+                <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#a0a0a8]">
+                  02 // 上传原生导出表（.xlsx / .xls / .csv）
+                </div>
+                <label className="mt-2 flex cursor-pointer flex-col items-center justify-center rounded-[10px] border border-dashed border-[#383840] bg-[#161618] px-6 py-6 text-center transition hover:border-[#ceff00]/60">
+                  <Upload className="h-6 w-6 text-[#ceff00]" />
+                  <div className="mt-2 text-sm font-medium text-[#ececee]">
+                    {fileName ? `已载入：${fileName}` : "点击选择或拖拽 Excel / CSV 文件"}
+                  </div>
+                  <div className="mt-1 text-xs text-[#82828b]">
+                    支持多 Sheet 联合导入（如同时含「商品与库存」与「销售流水」）、自动按「仓库/门店名称」拆仓
+                  </div>
+                  <input
+                    type="file"
+                    accept=".xlsx,.xls,.csv"
+                    className="hidden"
+                    onChange={handleFileChange}
+                  />
+                </label>
+              </div>
+
+              {/* Step 3: Sheet Selector + Mapping + Preview */}
+              {workbook && currentSheet && (
+                <div className="space-y-4 rounded-[10px] border border-[#29292e] bg-[#161618] p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-[11px] text-[#82828b]">工作表:</span>
+                      {workbook.sheetNames.map((sn) => (
+                        <button
+                          key={sn}
+                          type="button"
+                          onClick={() => applySheetDetection(workbook, sn, preset)}
+                          className={`rounded px-2.5 py-1 text-xs transition ${
+                            selectedSheet === sn
+                              ? "bg-[#ceff00] text-[#161618] font-semibold"
+                              : "bg-[#232327] text-[#a0a0a8]"
+                          }`}
+                        >
+                          {sn} ({workbook.sheets[sn].rows.length}行)
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="flex items-center gap-2 text-xs">
+                      <select
+                        value={dataKind}
+                        onChange={(e) =>
+                          setDataKind(e.target.value as "catalog_stock" | "sales")
+                        }
+                        className="gd-input h-8 px-2 text-xs"
+                      >
+                        <option value="catalog_stock">数据类型：商品与库存表</option>
+                        <option value="sales">数据类型：销售流水明细</option>
+                      </select>
+
+                      {dataKind === "catalog_stock" && (
+                        <select
+                          value={importMode}
+                          onChange={(e) =>
+                            setImportMode(e.target.value as "upsert" | "replace")
+                          }
+                          className="gd-input h-8 px-2 text-xs"
+                        >
+                          <option value="upsert">合并更新（保留历史流水）</option>
+                          <option value="replace">清空重建商品档案</option>
+                        </select>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Column Mapping Grid */}
+                  <div>
+                    <div className="mb-2 font-mono text-[11px] text-[#ceff00]">
+                      自动识别列映射（如有列名差异可下拉微调）
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                      {fields.map((f) => (
+                        <div key={f.key} className="rounded bg-[#1d1d20] p-2">
+                          <label className="block text-[11px] text-[#a0a0a8]">
+                            {f.label}
+                            {f.required && <span className="text-[#ceff00]"> *</span>}
+                          </label>
+                          <select
+                            value={mapping[f.key] || ""}
+                            onChange={(e) =>
+                              setMapping((prev) => ({
+                                ...prev,
+                                [f.key]: e.target.value,
+                              }))
+                            }
+                            className="gd-input mt-1 h-7 w-full px-1.5 text-[11px]"
+                          >
+                            <option value="">（忽略 / 自动补齐）</option>
+                            {currentSheet.headers.map((h) => (
+                              <option key={h} value={h}>
+                                {h}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Preview first 3 rows */}
+                  <div className="overflow-x-auto rounded border border-[#29292e]">
+                    <table className="w-full text-left font-mono text-[11px]">
+                      <thead className="bg-[#1d1d20] text-[#82828b]">
+                        <tr>
+                          {currentSheet.headers.slice(0, 7).map((h) => (
+                            <th key={h} className="px-2.5 py-1.5 whitespace-nowrap">
+                              {h}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#29292e] text-[#a0a0a8]">
+                        {currentSheet.rows.slice(0, 3).map((r, idx) => (
+                          <tr key={idx}>
+                            {currentSheet.headers.slice(0, 7).map((h) => (
+                              <td
+                                key={h}
+                                className="max-w-[140px] truncate px-2.5 py-1.5"
+                              >
+                                {String(r[h] ?? "")}
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {parseError && (
+                <div className="flex items-center gap-2 rounded-[8px] border border-[#ef4444]/40 bg-[#ef4444]/10 px-3.5 py-2.5 text-xs text-[#fca5a5]">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  <span>{parseError}</span>
+                </div>
+              )}
             </div>
-          </div>
-        ) : (
-          <div className="mt-5">
-            <p className="text-[14px] leading-[1.43] text-[#7a7a7a]">
-              上传盘点 CSV 或载入预置「展会缺货压测」样例，验证全店银豹公式实时重算。
-            </p>
-            <div className="mt-3 flex items-center justify-between gap-2">
-              <label className="apple-btn-pearl inline-flex cursor-pointer items-center gap-1.5 px-3.5 py-2 text-[13px]">
-                <Upload className="h-3.5 w-3.5" />
-                选择本地 .csv 文件
-                <input
-                  type="file"
-                  accept=".csv,.txt"
-                  className="hidden"
-                  onChange={handleStockFile}
-                />
-              </label>
-              <button
-                type="button"
-                onClick={() => setStockCsv(SAMPLE_STOCK_CSV)}
-                className="text-[13px] text-[#0066cc] hover:underline"
-              >
-                载入「展会缺货压测」样例
-              </button>
+          )}
+
+          {tab === "manual" && (
+            <div className="space-y-4">
+              <p className="text-xs text-[#a0a0a8]">
+                单条录入新销售流水后，系统将实时重新聚合该 SKU 的近 3 日 / 近 7 日流水均值并刷新建议箱数。
+              </p>
+              {skus.length === 0 ? (
+                <div className="rounded-[8px] border border-[#29292e] bg-[#161618] p-4 text-xs text-[#82828b]">
+                  当前仓库暂无 SKU，请先切换到「原生 Excel 导入」上传商品档案。
+                </div>
+              ) : (
+                <>
+                  <div>
+                    <label className="mb-1 block text-xs text-[#a0a0a8]">商品 SKU</label>
+                    <select
+                      value={saleSku}
+                      onChange={(e) => setSaleSku(e.target.value)}
+                      className="gd-input h-10 w-full px-3 text-xs"
+                    >
+                      {skus.slice(0, 200).map((s) => (
+                        <option key={s.skuCode} value={s.skuCode}>
+                          {s.skuCode} · {s.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="mb-1 block text-xs text-[#a0a0a8]">当日销量（件）</label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={saleQty}
+                        onChange={(e) => setSaleQty(Number(e.target.value))}
+                        className="gd-input h-10 w-full px-3 font-mono text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs text-[#a0a0a8]">销售日期</label>
+                      <input
+                        type="date"
+                        value={saleDate}
+                        onChange={(e) => setSaleDate(e.target.value)}
+                        className="gd-input h-10 w-full px-3 font-mono text-xs"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="mb-1 block text-xs text-[#a0a0a8]">星期</label>
+                      <select
+                        value={saleWeekday}
+                        onChange={(e) => setSaleWeekday(e.target.value)}
+                        className="gd-input h-10 w-full px-3 text-xs"
+                      >
+                        {["周一", "周二", "周三", "周四", "周五", "周六", "周日"].map(
+                          (w) => (
+                            <option key={w} value={w}>
+                              {w}
+                            </option>
+                          )
+                        )}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs text-[#a0a0a8]">天气 / 事件</label>
+                      <input
+                        type="text"
+                        value={saleWeather}
+                        onChange={(e) => setSaleWeather(e.target.value)}
+                        className="gd-input h-10 w-full px-3 text-xs"
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
-            <textarea
-              rows={7}
-              value={stockCsv}
-              onChange={(e) => setStockCsv(e.target.value)}
-              className="mt-3 w-full rounded-[11px] border border-[#e0e0e0] bg-[#f5f5f7] p-3.5 font-mono text-[12px] text-[#1d1d1f]"
-            />
-            <div className="mt-6 flex justify-end gap-2.5">
-              <button
-                onClick={onClose}
-                className="apple-btn-pearl px-4 py-2 text-[14px]"
-              >
-                取消
-              </button>
-              <button
-                onClick={() => {
-                  onImportStockCsv(stockCsv);
-                  onClose();
-                }}
-                className="apple-btn-primary px-5 py-2 text-[14px]"
-              >
-                导入库存并实时重算
-              </button>
+          )}
+
+          {tab === "connectors" && (
+            <div className="space-y-3">
+              <p className="text-xs text-[#a0a0a8]">
+                首批试用默认采用「原生 Excel 零门槛导入 + 采购单回导」；付费转正后可平滑升级 API 自动同步。
+              </p>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="rounded-[10px] border border-[#22c55e]/40 bg-[#161618] p-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-[#ececee]">
+                      美团牵牛花 / 银豹 / 美团闪购 Excel
+                    </span>
+                    <span className="inline-flex items-center gap-1 font-mono text-[10px] text-[#22c55e]">
+                      <CheckCircle2 className="h-3 w-3" />
+                      ACTIVE
+                    </span>
+                  </div>
+                  <p className="mt-1.5 text-[11px] leading-relaxed text-[#82828b]">
+                    支持原表零修改直接拖入，自动修复 69 条码、过滤退款单、按仓库自动拆分，并支持一键导出原系统采购单 `.xlsx`。
+                  </p>
+                </div>
+
+                <div className="rounded-[10px] border border-[#29292e] bg-[#161618] p-4">
+                  <div className="flex items-center justify-between">
+                    <span className="flex items-center gap-1.5 text-xs font-semibold text-[#ececee]">
+                      <Link2 className="h-3.5 w-3.5 text-[#ceff00]" />
+                      银豹 OpenAPI V3 自动同步
+                    </span>
+                    <span className="rounded bg-[#26262a] px-2 py-0.5 font-mono text-[10px] text-[#a0a0a8]">
+                      PILOT PRO
+                    </span>
+                  </div>
+                  <p className="mt-1.5 text-[11px] leading-relaxed text-[#82828b]">
+                    面向已开通银豹专业版/旗舰版 OpenAPI 的连锁客户，支持每早 07:30 自动拉取商品库存与昨日销售单据。如需开通请联系管理员。
+                  </p>
+                </div>
+              </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
+
+        {/* Footer Actions */}
+        <div className="flex items-center justify-end gap-2.5 border-t border-[#29292e] bg-[#161618] px-6 py-3.5">
+          <button onClick={onClose} className="gd-btn-secondary px-4 py-2 text-xs">
+            取消
+          </button>
+          {tab === "excel" && (
+            <button
+              type="button"
+              disabled={!workbook || importing}
+              onClick={handleConfirmExcelImport}
+              className="gd-btn-primary px-5 py-2 text-xs disabled:opacity-40"
+            >
+              {importing ? "正在解析并落盘…" : "确认导入并实时重算"}
+            </button>
+          )}
+          {tab === "manual" && skus.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                onAppendSales([
+                  {
+                    date: saleDate,
+                    weekday: saleWeekday,
+                    weather: saleWeather,
+                    skuCode: saleSku,
+                    qty: Math.max(0, Math.round(saleQty)),
+                  },
+                ]);
+                onClose();
+              }}
+              className="gd-btn-primary inline-flex items-center gap-1.5 px-5 py-2 text-xs"
+            >
+              <PlusCircle className="h-3.5 w-3.5" />
+              写入流水并重算
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

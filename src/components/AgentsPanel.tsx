@@ -68,13 +68,13 @@ export function AgentsPanel({
   if (!workflow) {
     return (
       <div className="apple-card flex flex-col items-center justify-center px-6 py-20 text-center">
-        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-[#f5f5f7] text-[#0066cc]">
+        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-[#161618] text-[#ceff00]">
           <Bot className="h-6 w-6" />
         </div>
-        <h3 className="text-[28px] leading-[1.14] font-semibold tracking-[-0.2px] text-[#1d1d1f]">
+        <h3 className="text-[28px] leading-[1.14] font-semibold tracking-[-0.2px] text-[#ececee]">
           启动 DeepSeek 三步多 Agent 协同诊断
         </h3>
-        <p className="mt-3 max-w-xl text-[15px] leading-[1.47] text-[#7a7a7a]">
+        <p className="mt-3 max-w-xl text-[15px] leading-[1.47] text-[#82828b]">
           依次调度「断货与报损归因专家」→「临期出清策略师」→「企微晨报播报员」，严格基于银豹确定性算量结果输出可执行门店行动方案。
         </p>
         <button
@@ -97,16 +97,16 @@ export function AgentsPanel({
     <div className="space-y-6">
       {/* 状态条（无装饰色块，保持克制灰白 + Action Blue） */}
       <div className="apple-card flex flex-wrap items-center justify-between gap-3 px-6 py-4 text-[14px]">
-        <div className="flex items-center gap-2.5 text-[#1d1d1f]">
-          <Sparkles className="h-4 w-4 shrink-0 text-[#0066cc]" />
+        <div className="flex items-center gap-2.5 text-[#ececee]">
+          <Sparkles className="h-4 w-4 shrink-0 text-[#ceff00]" />
           <span>
             {workflow.mode === "deepseek_live" ? (
               <>
                 <strong className="font-semibold">DeepSeek 实时多 Agent 推理已完成</strong>
-                <span className="ml-2 text-[#7a7a7a]">模型：{workflow.modelUsed}</span>
+                <span className="ml-2 text-[#82828b]">模型：{workflow.modelUsed}</span>
               </>
             ) : (
-              <span className="text-[#333333]">{workflow.warningMessage}</span>
+              <span className="text-[#d4d4d8]">{workflow.warningMessage}</span>
             )}
           </span>
         </div>
@@ -130,32 +130,32 @@ export function AgentsPanel({
           <div key={step.stepId} className="apple-card flex h-[310px] flex-col p-5">
             <div className="flex shrink-0 items-start justify-between gap-3">
               <div>
-                <span className="text-[12px] font-semibold text-[#0066cc]">
+                <span className="text-[12px] font-semibold text-[#ceff00]">
                   STEP 0{idx + 1}
                 </span>
-                <h4 className="mt-1 text-[16px] leading-[1.24] font-semibold text-[#1d1d1f]">
+                <h4 className="mt-1 text-[16px] leading-[1.24] font-semibold text-[#ececee]">
                   {step.agentName}
                 </h4>
-                <p className="mt-1 text-[12px] text-[#7a7a7a]">{step.role}</p>
+                <p className="mt-1 text-[12px] text-[#82828b]">{step.role}</p>
               </div>
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#f5f5f7] px-2.5 py-1 text-[12px] text-[#333333] tabular-nums">
-                <CheckCircle2 className="h-3.5 w-3.5 text-[#0066cc]" />
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#161618] px-2.5 py-1 text-[12px] text-[#d4d4d8] tabular-nums">
+                <CheckCircle2 className="h-3.5 w-3.5 text-[#ceff00]" />
                 {step.durationMs}ms
               </span>
             </div>
 
             <div className="mt-3 flex-1 overflow-y-auto pr-1">
-              <p className="text-[13px] leading-[1.5] text-[#333333]">
+              <p className="text-[13px] leading-[1.5] text-[#d4d4d8]">
                 {step.summary}
               </p>
 
-              <ul className="mt-3 space-y-2 border-t border-[#f0f0f0] pt-3">
+              <ul className="mt-3 space-y-2 border-t border-[#29292e] pt-3">
                 {step.highlights.map((h, i) => (
                   <li
                     key={i}
-                    className="flex items-start gap-2 text-[12px] leading-[1.45] text-[#333333]"
+                    className="flex items-start gap-2 text-[12px] leading-[1.45] text-[#d4d4d8]"
                   >
-                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#0066cc]" />
+                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#ceff00]" />
                     <span>{h}</span>
                   </li>
                 ))}
@@ -170,21 +170,21 @@ export function AgentsPanel({
         <div className="apple-card flex h-[460px] flex-col p-6 lg:col-span-3">
           <div className="mb-4 flex shrink-0 items-center justify-between">
             <div>
-              <h3 className="text-[20px] leading-[1.19] font-semibold text-[#1d1d1f]">
+              <h3 className="text-[20px] leading-[1.19] font-semibold text-[#ececee]">
                 临期 / 短保动态出清方案
               </h3>
-              <p className="mt-1 text-[12px] text-[#7a7a7a]">
+              <p className="mt-1 text-[12px] text-[#82828b]">
                 结合门店保质期批次与 A 类高频引流品自动生成
               </p>
             </div>
-            <span className="rounded-full bg-[#f5f5f7] px-3 py-1 text-[12px] font-semibold text-[#1d1d1f]">
+            <span className="rounded-full bg-[#161618] px-3 py-1 text-[12px] font-semibold text-[#ececee]">
               {workflow.clearanceActions.length} 项待执行
             </span>
           </div>
 
           <div className="flex-1 overflow-y-auto pr-1">
             {workflow.clearanceActions.length === 0 ? (
-              <p className="rounded-[12px] bg-[#f5f5f7] p-5 text-[14px] text-[#7a7a7a]">
+              <p className="rounded-[12px] bg-[#161618] p-5 text-[14px] text-[#82828b]">
                 当前全店批次保质期健康，暂无需要打折出清的商品。
               </p>
             ) : (
@@ -192,46 +192,46 @@ export function AgentsPanel({
                 {workflow.clearanceActions.map((act) => (
                   <div
                     key={act.skuCode}
-                    className="rounded-[14px] border border-[#e0e0e0] bg-[#fafafc] p-4"
+                    className="rounded-[14px] border border-[#29292e] bg-[#232327] p-4"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="text-[16px] font-semibold text-[#1d1d1f]">
+                        <span className="text-[16px] font-semibold text-[#ececee]">
                           {act.skuName}
                         </span>
-                        <span className="text-[12px] text-[#7a7a7a]">{act.skuCode}</span>
+                        <span className="text-[12px] text-[#82828b]">{act.skuCode}</span>
                       </div>
                       <div className="flex items-center gap-2">
                         <span
                           className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                             act.urgency === "高"
                               ? "bg-[#1d1d1f] text-white"
-                              : "bg-[#f0f0f0] text-[#333333]"
+                              : "bg-[#f0f0f0] text-[#d4d4d8]"
                           }`}
                         >
                           {act.urgency}紧迫度
                         </span>
-                        <span className="text-[12px] font-semibold text-[#0066cc]">
+                        <span className="text-[12px] font-semibold text-[#ceff00]">
                           {act.expectedRecovery}
                         </span>
                       </div>
                     </div>
-                    <p className="mt-1.5 text-[13px] text-[#333333]">{act.issue}</p>
+                    <p className="mt-1.5 text-[13px] text-[#d4d4d8]">{act.issue}</p>
 
                     <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                      <div className="rounded-[11px] border border-[#e0e0e0] bg-white p-3 text-[12px]">
-                        <div className="mb-1 flex items-center gap-1.5 font-semibold text-[#1d1d1f]">
-                          <Tag className="h-3.5 w-3.5 text-[#0066cc]" />
+                      <div className="rounded-[11px] border border-[#29292e] bg-[#1d1d20] p-3 text-[12px]">
+                        <div className="mb-1 flex items-center gap-1.5 font-semibold text-[#ececee]">
+                          <Tag className="h-3.5 w-3.5 text-[#ceff00]" />
                           动态折扣阶梯
                         </div>
-                        <p className="leading-[1.45] text-[#333333]">{act.discountPlan}</p>
+                        <p className="leading-[1.45] text-[#d4d4d8]">{act.discountPlan}</p>
                       </div>
-                      <div className="rounded-[11px] border border-[#e0e0e0] bg-white p-3 text-[12px]">
-                        <div className="mb-1 flex items-center gap-1.5 font-semibold text-[#1d1d1f]">
-                          <Sparkles className="h-3.5 w-3.5 text-[#0066cc]" />
+                      <div className="rounded-[11px] border border-[#29292e] bg-[#1d1d20] p-3 text-[12px]">
+                        <div className="mb-1 flex items-center gap-1.5 font-semibold text-[#ececee]">
+                          <Sparkles className="h-3.5 w-3.5 text-[#ceff00]" />
                           高频组合套餐
                         </div>
-                        <p className="leading-[1.45] text-[#333333]">{act.bundleSuggestion}</p>
+                        <p className="leading-[1.45] text-[#d4d4d8]">{act.bundleSuggestion}</p>
                       </div>
                     </div>
                   </div>

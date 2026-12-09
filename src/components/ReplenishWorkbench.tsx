@@ -1,9 +1,14 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createD03InitialState, SCENARIOS } from "@/data/d03Seed";
 import { LlmProtocol } from "@/lib/llmClient";
+import {
+  buildPurchaseOrderWorkbook,
+  type PoExportFormat,
+} from "@/lib/poExporter";
 import { runReplenishmentEngine } from "@/lib/replenishmentEngine";
 import {
   AiForecastComparisonResult,
@@ -15,6 +20,7 @@ import {
   ReplenishmentResult,
   ScenarioKey,
   StoreState,
+  WarehouseMeta,
 } from "@/types/inventory";
 import { AnalyticsView } from "@/components/AnalyticsView";
 import { AgentsPanel } from "@/components/AgentsPanel";
@@ -24,7 +30,11 @@ import {
   DEFAULT_AUTOMATION_CONFIG,
 } from "@/components/AutomationBar";
 import { CopilotBar } from "@/components/CopilotBar";
-import { ImportDataModal, SettingsModal } from "@/components/Modals";
+import {
+  ImportDataModal,
+  SettingsModal,
+  type ImportedWarehousePayload,
+} from "@/components/Modals";
 import { RealWeatherForecastBar } from "@/components/RealWeatherForecastBar";
 import {
   BarChart3,
@@ -32,10 +42,12 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   ClipboardList,
   Download,
   Edit3,
+  FileSpreadsheet,
   History,
   KeyRound,
   Loader2,
@@ -44,7 +56,10 @@ import {
   PackageCheck,
   PanelLeftClose,
   PanelLeftOpen,
+  Plus,
   RotateCcw,
+  Search,
+  ShieldCheck,
   Sparkles,
   Store,
   Upload,
@@ -94,7 +109,19 @@ export function ReplenishWorkbench() {
   const [workflow, setWorkflow] = useState<MultiAgentWorkflowResult | null>(null);
   const [activeTab, setActiveTab] = useState<TabKey>("workbench");
   const [filter, setFilter] = useState<FilterKey>("all");
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [page, setPage] = useState<number>(1);
+  const PAGE_SIZE = 50;
+  const [poFormat, setPoFormat] = useState<PoExportFormat>("qianniuhua");
   const [expandedSku, setExpandedSku] = useState<string | null>("SKU-1001");
+
+  // 多租户与多仓状态
+  const [sessionRole, setSessionRole] = useState<"admin" | "tenant" | "demo">("demo");
+  const [companyName, setCompanyName] = useState<string>("公共演示环境 (D03)");
+  const [warehouses, setWarehouses] = useState<WarehouseMeta[]>([]);
+  const [activeWarehouseId, setActiveWarehouseId] = useState<string>("");
+  const [switchingWarehouse, setSwitchingWarehouse] = useState<boolean>(false);
+  const skipNextServerSaveRef = useRef<boolean>(true);
 
   // 左侧任务栏折叠与移动端抽屉状态
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
@@ -185,25 +212,58 @@ export function ReplenishWorkbench() {
       setHydrated(true);
     }
 
-    // 拉取服务端共享的大模型与推送配置（部署到公网后，一人配置全员可用）
-    fetch("/api/settings", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        const s = data?.settings;
-        if (!s) return;
-        setHasEnvApiKey(Boolean(s.hasEnvApiKey));
-        setHasServerApiKey(Boolean(s.hasServerApiKey));
-        setMaskedServerApiKey(s.maskedApiKey || "");
-        if (s.updatedAt) {
-          if (s.protocol === "anthropic" || s.protocol === "openai") {
-            setLlmProtocol(s.protocol);
+    // 拉取当前登录会话、租户多仓及服务端配置
+    Promise.all([
+      fetch("/api/auth/session", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/settings", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)),
+    ])
+      .then(async ([sess, settingsData]) => {
+        const s = settingsData?.settings;
+        if (s) {
+          setHasEnvApiKey(Boolean(s.hasEnvApiKey));
+          setHasServerApiKey(Boolean(s.hasServerApiKey));
+          setMaskedServerApiKey(s.maskedApiKey || "");
+          if (s.updatedAt) {
+            if (s.protocol === "anthropic" || s.protocol === "openai") {
+              setLlmProtocol(s.protocol);
+            }
+            if (s.baseUrl) setLlmBaseUrl(s.baseUrl);
+            if (s.model) setModel(s.model);
+            if (typeof s.webhookUrl === "string") setWebhookUrl(s.webhookUrl);
+            if (s.hasServerApiKey) setApiKey("");
           }
-          if (s.baseUrl) setLlmBaseUrl(s.baseUrl);
-          if (s.model) setModel(s.model);
-          if (typeof s.webhookUrl === "string") setWebhookUrl(s.webhookUrl);
-          if (s.hasServerApiKey) {
-            // 已有服务端共享 Key 时，清空本地冗余旧 Key，统一走服务端共享配置
-            setApiKey("");
+        }
+
+        if (sess?.authenticated) {
+          const role = sess.role as "admin" | "tenant" | "demo";
+          setSessionRole(role);
+          if (sess.companyName) setCompanyName(sess.companyName);
+
+          if (role !== "demo") {
+            const [whRes, tSetRes] = await Promise.all([
+              fetch("/api/tenant/warehouses", { cache: "no-store" }),
+              fetch("/api/tenant/settings", { cache: "no-store" }),
+            ]);
+            const whData = whRes.ok ? await whRes.json() : null;
+            const tSetData = tSetRes.ok ? await tSetRes.json() : null;
+            if (tSetData && typeof tSetData.webhookUrl === "string" && tSetData.webhookUrl) {
+              setWebhookUrl(tSetData.webhookUrl);
+            }
+            if (whData?.meta?.warehouses?.length > 0) {
+              setWarehouses(whData.meta.warehouses);
+              const firstId = whData.meta.warehouses[0].id;
+              setActiveWarehouseId(firstId);
+              const stRes = await fetch(`/api/tenant/warehouses/${firstId}`, {
+                cache: "no-store",
+              });
+              if (stRes.ok) {
+                const stData = await stRes.json();
+                if (stData?.state) {
+                  skipNextServerSaveRef.current = true;
+                  setState(stData.state);
+                }
+              }
+            }
           }
         }
       })
@@ -212,16 +272,49 @@ export function ReplenishWorkbench() {
       });
   }, []);
 
+  // 演示模式走 localStorage；真实租户/管理员走服务端多仓防抖持久化
   useEffect(() => {
     if (!hydrated) return;
     try {
-      const payload: PersistedSession = { state, scenario, horizonDays, overrides };
-      localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(payload));
       localStorage.setItem(AUTOMATION_STORAGE_KEY, JSON.stringify(automation));
     } catch {
       // ignore
     }
-  }, [state, scenario, horizonDays, overrides, automation, hydrated]);
+
+    if (sessionRole === "demo") {
+      try {
+        const payload: PersistedSession = { state, scenario, horizonDays, overrides };
+        localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(payload));
+      } catch {
+        // ignore
+      }
+      return;
+    }
+
+    if (!activeWarehouseId) return;
+    if (skipNextServerSaveRef.current) {
+      skipNextServerSaveRef.current = false;
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      fetch(`/api/tenant/warehouses/${activeWarehouseId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ state }),
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (data?.meta?.warehouses) {
+            setWarehouses(data.meta.warehouses);
+          }
+        })
+        .catch(() => {
+          // ignore
+        });
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [state, scenario, horizonDays, overrides, automation, hydrated, sessionRole, activeWarehouseId]);
 
   const summary = useMemo(
     () => runReplenishmentEngine(state, { scenario, horizonDays, overrides }),
@@ -283,7 +376,8 @@ export function ReplenishWorkbench() {
           method: "POST",
           headers,
           body: JSON.stringify({
-            state,
+            warehouseId: sessionRole !== "demo" ? activeWarehouseId : undefined,
+            state: sessionRole !== "demo" && state.skus.length > 50 ? undefined : state,
             scenario,
             horizonDays,
             overrides,
@@ -383,7 +477,8 @@ export function ReplenishWorkbench() {
           method: "POST",
           headers,
           body: JSON.stringify({
-            state,
+            warehouseId: sessionRole !== "demo" ? activeWarehouseId : undefined,
+            state: sessionRole !== "demo" && state.skus.length > 50 ? undefined : state,
             scenario,
             horizonDays,
             overrides,
@@ -809,16 +904,196 @@ export function ReplenishWorkbench() {
     URL.revokeObjectURL(url);
   };
 
+  const handleSwitchWarehouse = async (whId: string) => {
+    if (!whId || whId === activeWarehouseId || sessionRole === "demo") return;
+    setSwitchingWarehouse(true);
+    try {
+      const res = await fetch(`/api/tenant/warehouses/${whId}`, { cache: "no-store" });
+      if (!res.ok) {
+        showToast("切换仓库失败", true);
+        return;
+      }
+      const data = await res.json();
+      if (data?.state) {
+        skipNextServerSaveRef.current = true;
+        setActiveWarehouseId(whId);
+        setState(data.state);
+        setWorkflow(null);
+        setAiComparison(null);
+        setPage(1);
+        showToast(`已切换至「${data.state.storeName}」`);
+      }
+    } finally {
+      setSwitchingWarehouse(false);
+    }
+  };
+
+  const handleCreateWarehouse = async () => {
+    if (sessionRole === "demo") {
+      showToast("请使用专属访问密钥登录后管理多仓", true);
+      return;
+    }
+    const name = window.prompt("请输入新仓库 / 门店名称（最多支持 30 仓）：", `分仓 ${warehouses.length + 1}`);
+    if (!name || !name.trim()) return;
+    try {
+      const res = await fetch("/api/tenant/warehouses", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: name.trim(), cityKey }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || "新建仓库失败", true);
+        return;
+      }
+      if (data.meta?.warehouses) setWarehouses(data.meta.warehouses);
+      if (data.warehouse?.id) {
+        await handleSwitchWarehouse(data.warehouse.id);
+      }
+    } catch {
+      showToast("新建仓库请求异常", true);
+    }
+  };
+
+  const handleImportExcelBatches = async (payload: ImportedWarehousePayload) => {
+    if (sessionRole !== "demo" && activeWarehouseId) {
+      const res = await fetch(`/api/tenant/warehouses/${activeWarehouseId}/import`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: payload.mode,
+          warehouseBatches: payload.warehouseBatches,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "服务端导入合并失败");
+      }
+      if (data.meta?.warehouses) setWarehouses(data.meta.warehouses);
+      if (data.activeWarehouseId) setActiveWarehouseId(data.activeWarehouseId);
+      if (data.state) {
+        skipNextServerSaveRef.current = true;
+        setState(data.state);
+      }
+      setWorkflow(null);
+      setAiComparison(null);
+      setPage(1);
+      const r = data.report;
+      showToast(
+        `导入完成：新增 ${r.skusAdded} SKU、更新 ${r.skusUpdated} SKU、合并 ${r.salesMerged} 条流水${
+          r.salesUnmatched > 0 ? `（${r.salesUnmatched} 条未匹配条码已跳过）` : ""
+        }${payload.summaryText ? ` · ${payload.summaryText}` : ""}`
+      );
+      return;
+    }
+
+    // 演示账号本地合并体验
+    const firstBatch = payload.warehouseBatches[0];
+    if (!firstBatch) return;
+    setState((prev) => {
+      const nextSkus =
+        payload.mode === "replace" && firstBatch.skus?.length
+          ? [...firstBatch.skus]
+          : [...prev.skus];
+      if (payload.mode === "upsert" && firstBatch.skus?.length) {
+        const idxMap = new Map(nextSkus.map((s, i) => [s.skuCode.toUpperCase(), i]));
+        for (const incoming of firstBatch.skus) {
+          const hit = idxMap.get(incoming.skuCode.toUpperCase());
+          if (hit !== undefined) nextSkus[hit] = { ...nextSkus[hit], ...incoming };
+          else {
+            idxMap.set(incoming.skuCode.toUpperCase(), nextSkus.length);
+            nextSkus.push(incoming);
+          }
+        }
+      }
+      const nextSales = [...prev.sales, ...(firstBatch.sales || [])];
+      return {
+        ...prev,
+        storeName: firstBatch.warehouseName || prev.storeName,
+        skus: nextSkus,
+        sales: nextSales,
+        lastUpdatedAt: new Date().toISOString(),
+      };
+    });
+    setWorkflow(null);
+    setAiComparison(null);
+    setPage(1);
+    showToast(
+      `演示会话已载入 Excel 数据${payload.summaryText ? ` · ${payload.summaryText}` : ""}`
+    );
+  };
+
+  const handleExportDraftXlsx = (format: PoExportFormat = poFormat) => {
+    const lines = summary.results
+      .map((r) => {
+        const c = customCases[r.skuCode] ?? r.suggestedCases;
+        if (c <= 0) return null;
+        return {
+          skuCode: r.skuCode,
+          barcode: r.barcode,
+          name: r.name,
+          casePack: r.casePack,
+          cases: c,
+          units: c * r.casePack,
+          unitCost: r.cost,
+          reason: r.ruleReason || r.formulaTrace,
+        };
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null);
+
+    if (lines.length === 0) {
+      showToast("暂无可导出的下单行", true);
+      return;
+    }
+
+    const dateStr = new Date().toISOString().slice(0, 10);
+    const buf = buildPurchaseOrderWorkbook(lines, format, {
+      warehouseName: state.storeName,
+      date: dateStr,
+    });
+    const blob = new Blob([buf.buffer as ArrayBuffer], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const labelMap: Record<PoExportFormat, string> = {
+      qianniuhua: "牵牛花采购单",
+      pospal: "银豹采购单",
+      supplier: "供应商发单清单",
+    };
+    a.href = url;
+    a.download = `${labelMap[format]}_${state.storeName}_${dateStr}.xlsx`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast(`已导出 ${labelMap[format]}（${lines.length} 个 SKU）`);
+  };
+
   const filteredResults = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return summary.results.filter((r) => {
-      if (filter === "order") return r.suggestedCases > 0;
-      if (filter === "stockout") return r.isStockoutHighRisk;
-      if (filter === "blocked") return r.inTransitBlocked;
-      if (filter === "expiry") return r.isExpiryOrOverstockRisk;
-      if (filter === "A") return r.abcClass === "A";
+      if (filter === "order" && r.suggestedCases <= 0) return false;
+      if (filter === "stockout" && !r.isStockoutHighRisk) return false;
+      if (filter === "blocked" && !r.inTransitBlocked) return false;
+      if (filter === "expiry" && !r.isExpiryOrOverstockRisk) return false;
+      if (filter === "A" && r.abcClass !== "A") return false;
+      if (q) {
+        const hit =
+          r.skuCode.toLowerCase().includes(q) ||
+          (r.barcode && r.barcode.toLowerCase().includes(q)) ||
+          r.name.toLowerCase().includes(q) ||
+          r.category.toLowerCase().includes(q);
+        if (!hit) return false;
+      }
       return true;
     });
-  }, [summary, filter]);
+  }, [summary, filter, searchQuery]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredResults.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paginatedResults = useMemo(() => {
+    const start = (safePage - 1) * PAGE_SIZE;
+    return filteredResults.slice(start, start + PAGE_SIZE);
+  }, [filteredResults, safePage]);
 
   const navItems: Array<{
     key: TabKey;
@@ -864,21 +1139,21 @@ export function ReplenishWorkbench() {
       <div>
         {/* 顶部品牌栏 */}
         <div
-          className={`flex h-[56px] items-center border-b border-[#e0e0e0] px-4 ${
+          className={`flex h-[56px] items-center border-b border-[#29292e] px-4 ${
             collapsed ? "justify-center" : "justify-between"
           }`}
         >
           <div className="flex items-center gap-2.5 overflow-hidden">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-black text-white">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[#ceff00] text-[#161618]">
               <Store className="h-4 w-4" />
             </div>
             {!collapsed && (
               <div className="min-w-0">
-                <div className="truncate text-[15px] font-semibold tracking-[-0.2px] text-[#1d1d1f]">
-                  鲜算补货
+                <div className="truncate font-mono text-[14px] font-semibold tracking-tight text-[#ececee]">
+                  fresh<span className="text-[#ceff00]">cast</span>
                 </div>
-                <div className="truncate text-[11px] text-[#7a7a7a]">
-                  M1-03 · D03 脱敏模拟
+                <div className="truncate text-[11px] text-[#82828b]">
+                  {companyName}
                 </div>
               </div>
             )}
@@ -886,7 +1161,7 @@ export function ReplenishWorkbench() {
           {!collapsed && (
             <button
               onClick={() => setSidebarCollapsed(true)}
-              className="hidden rounded-[8px] p-1.5 text-[#7a7a7a] transition hover:bg-[#f5f5f7] hover:text-[#1d1d1f] lg:inline-flex"
+              className="hidden rounded-[8px] p-1.5 text-[#82828b] transition hover:bg-[#161618] hover:text-[#ececee] lg:inline-flex"
               title="收起左侧任务栏"
             >
               <PanelLeftClose className="h-4 w-4" />
@@ -899,7 +1174,7 @@ export function ReplenishWorkbench() {
           <div className="hidden justify-center pt-3 lg:flex">
             <button
               onClick={() => setSidebarCollapsed(false)}
-              className="rounded-[8px] p-2 text-[#7a7a7a] transition hover:bg-[#f5f5f7] hover:text-[#1d1d1f]"
+              className="rounded-[8px] p-2 text-[#82828b] transition hover:bg-[#161618] hover:text-[#ececee]"
               title="展开左侧任务栏"
             >
               <PanelLeftOpen className="h-4 w-4" />
@@ -907,10 +1182,41 @@ export function ReplenishWorkbench() {
           </div>
         )}
 
+        {/* 多仓切换器（真实租户/管理员可用） */}
+        {!collapsed && sessionRole !== "demo" && warehouses.length > 0 && (
+          <div className="border-b border-[#29292e] px-3 py-3">
+            <div className="mb-1.5 flex items-center justify-between px-1">
+              <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#82828b]">
+                WAREHOUSE ({warehouses.length}/30)
+              </span>
+              <button
+                type="button"
+                onClick={handleCreateWarehouse}
+                className="inline-flex items-center gap-0.5 text-[11px] font-medium text-[#ceff00] hover:underline"
+              >
+                <Plus className="h-3 w-3" />
+                新建仓
+              </button>
+            </div>
+            <select
+              value={activeWarehouseId}
+              disabled={switchingWarehouse}
+              onChange={(e) => handleSwitchWarehouse(e.target.value)}
+              className="gd-input h-9 w-full px-2.5 text-xs"
+            >
+              {warehouses.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.name} ({w.skuCount} SKU)
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
         {/* 主任务导航 */}
         <div className="px-3 pt-5">
           {!collapsed && (
-            <div className="mb-2 px-3 text-[11px] font-semibold tracking-[0.02em] text-[#7a7a7a]">
+            <div className="mb-2 px-3 text-[11px] font-semibold tracking-[0.02em] text-[#82828b]">
               核心工作区
             </div>
           )}
@@ -926,28 +1232,28 @@ export function ReplenishWorkbench() {
                     setMobileMenuOpen(false);
                   }}
                   title={collapsed ? item.label : undefined}
-                  className={`flex w-full items-center rounded-[11px] px-3 py-2.5 text-[14px] transition active:scale-[0.98] ${
+                  className={`flex w-full items-center rounded-[8px] px-3 py-2 text-[13px] transition active:scale-[0.98] ${
                     collapsed ? "justify-center" : "justify-between"
                   } ${
                     active
-                      ? "bg-[#1d1d1f] font-semibold text-white"
-                      : "text-[#333333] hover:bg-[#f5f5f7] hover:text-[#1d1d1f]"
+                      ? "bg-[#ceff00] font-semibold text-[#161618]"
+                      : "text-[#a0a0a8] hover:bg-[#232327] hover:text-[#ececee]"
                   }`}
                 >
                   <span className="flex items-center gap-2.5 truncate">
                     <Icon
                       className={`h-4 w-4 shrink-0 ${
-                        active ? "text-white" : "text-[#7a7a7a]"
+                        active ? "text-[#161618]" : "text-[#82828b]"
                       }`}
                     />
                     {!collapsed && <span className="truncate">{item.label}</span>}
                   </span>
                   {!collapsed && item.badge && (
                     <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                      className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${
                         active
-                          ? "bg-white/20 text-white"
-                          : "bg-[#f5f5f7] text-[#0066cc]"
+                          ? "bg-[#161618]/15 text-[#161618]"
+                          : "bg-[#232327] text-[#ceff00]"
                       }`}
                     >
                       {item.badge}
@@ -960,9 +1266,9 @@ export function ReplenishWorkbench() {
         </div>
 
         {/* 数据与配置工具 */}
-        <div className="mt-6 border-t border-[#f0f0f0] px-3 pt-5">
+        <div className="mt-6 border-t border-[#29292e] px-3 pt-5">
           {!collapsed && (
-            <div className="mb-2 px-3 text-[11px] font-semibold tracking-[0.02em] text-[#7a7a7a]">
+            <div className="mb-2 px-3 text-[11px] font-semibold tracking-[0.02em] text-[#82828b]">
               数据与配置
             </div>
           )}
@@ -972,25 +1278,37 @@ export function ReplenishWorkbench() {
                 setImportOpen(true);
                 setMobileMenuOpen(false);
               }}
-              title={collapsed ? "录入流水 / 导入 CSV" : undefined}
-              className={`flex w-full items-center gap-2.5 rounded-[11px] px-3 py-2 text-[13px] text-[#333333] transition hover:bg-[#f5f5f7] ${
+              title={collapsed ? "导入 Excel / 录入流水" : undefined}
+              className={`flex w-full items-center gap-2.5 rounded-[8px] border border-[#ceff00]/35 bg-[#ceff00]/[0.08] px-3 py-2 text-[13px] font-medium text-[#ceff00] transition hover:bg-[#ceff00]/15 ${
                 collapsed ? "justify-center" : ""
               }`}
             >
-              <Upload className="h-4 w-4 shrink-0 text-[#7a7a7a]" />
-              {!collapsed && <span>录入流水 / CSV</span>}
+              <FileSpreadsheet className="h-4 w-4 shrink-0" />
+              {!collapsed && <span>导入 Excel / 流水</span>}
             </button>
+            {sessionRole === "admin" && (
+              <Link
+                href="/admin"
+                title={collapsed ? "密钥与试用管理后台" : undefined}
+                className={`flex w-full items-center gap-2.5 rounded-[8px] px-3 py-2 text-[13px] text-[#d4d4d8] transition hover:bg-[#232327] ${
+                  collapsed ? "justify-center" : ""
+                }`}
+              >
+                <ShieldCheck className="h-4 w-4 shrink-0 text-[#ceff00]" />
+                {!collapsed && <span>密钥审批后台 (/admin)</span>}
+              </Link>
+            )}
             <button
               onClick={() => {
                 handleResetD03();
                 setMobileMenuOpen(false);
               }}
               title={collapsed ? "重置 D03 基准数据" : undefined}
-              className={`flex w-full items-center gap-2.5 rounded-[11px] px-3 py-2 text-[13px] text-[#333333] transition hover:bg-[#f5f5f7] ${
+              className={`flex w-full items-center gap-2.5 rounded-[11px] px-3 py-2 text-[13px] text-[#d4d4d8] transition hover:bg-[#161618] ${
                 collapsed ? "justify-center" : ""
               }`}
             >
-              <RotateCcw className="h-4 w-4 shrink-0 text-[#7a7a7a]" />
+              <RotateCcw className="h-4 w-4 shrink-0 text-[#82828b]" />
               {!collapsed && <span>重置 D03 数据</span>}
             </button>
             <button
@@ -999,9 +1317,9 @@ export function ReplenishWorkbench() {
                 setMobileMenuOpen(false);
               }}
               title={collapsed ? "大模型 API 配置" : undefined}
-              className={`flex w-full items-center gap-2.5 rounded-[11px] px-3 py-2 text-[13px] transition hover:bg-[#f5f5f7] ${
+              className={`flex w-full items-center gap-2.5 rounded-[11px] px-3 py-2 text-[13px] transition hover:bg-[#161618] ${
                 collapsed ? "justify-center" : ""
-              } ${apiKey || hasEnvApiKey ? "text-[#0066cc] font-semibold" : "text-[#333333]"}`}
+              } ${apiKey || hasEnvApiKey ? "text-[#ceff00] font-semibold" : "text-[#d4d4d8]"}`}
             >
               <KeyRound className="h-4 w-4 shrink-0" />
               {!collapsed && (
@@ -1017,20 +1335,24 @@ export function ReplenishWorkbench() {
       </div>
 
       {/* 底部主操作与门店状态 */}
-      <div className="border-t border-[#e0e0e0] p-3">
+      <div className="border-t border-[#29292e] p-3">
         {!collapsed && (
-          <div className="mb-3 flex items-center justify-between rounded-[11px] bg-[#f5f5f7] px-3 py-2.5 text-[11px] leading-[1.45] text-[#7a7a7a]">
-            <div>
-              <div className="font-semibold text-[#1d1d1f]">银豹示范便利店 01</div>
-              <div className="mt-0.5">
-                {hasServerApiKey ? "服务端共享模型已就绪" : "演示会话 · 受密码保护"}
+          <div className="mb-3 flex items-center justify-between rounded-[8px] border border-[#29292e] bg-[#161618] px-3 py-2.5 text-[11px] leading-[1.45] text-[#82828b]">
+            <div className="min-w-0 pr-2">
+              <div className="truncate font-semibold text-[#ececee]">{state.storeName}</div>
+              <div className="mt-0.5 truncate">
+                {sessionRole === "tenant"
+                  ? "云端多仓 · 密钥隔离"
+                  : sessionRole === "admin"
+                  ? "管理员模式"
+                  : "演示会话 · 本地缓存"}
               </div>
             </div>
             <button
               type="button"
               onClick={handleLogout}
-              title="退出演示登录"
-              className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] text-[#333333] ring-1 ring-[#e0e0e0] transition hover:text-[#1d1d1f]"
+              title="退出登录"
+              className="inline-flex shrink-0 items-center gap-1 rounded-[6px] border border-[#29292e] bg-[#1d1d20] px-2.5 py-1 text-[11px] text-[#d4d4d8] transition hover:border-[#383840] hover:text-[#ececee]"
             >
               <LogOut className="h-3 w-3" />
               退出
@@ -1058,7 +1380,7 @@ export function ReplenishWorkbench() {
               href="https://beian.miit.gov.cn/"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-[11px] font-normal tracking-[-0.12px] text-[#7a7a7a] transition hover:text-[#1d1d1f]"
+              className="text-[11px] font-normal tracking-[-0.12px] text-[#82828b] transition hover:text-[#ececee]"
             >
               粤ICP备2026147530号
             </a>
@@ -1069,7 +1391,7 @@ export function ReplenishWorkbench() {
   );
 
   return (
-    <div className="min-h-screen bg-[#f5f5f7] text-[#1d1d1f]">
+    <div className="min-h-screen bg-[#161618] text-[#ececee]">
       {/* 极简状态提示 */}
       {toast && (
         <div className="fixed top-4 right-6 z-50 max-w-md">
@@ -1086,7 +1408,7 @@ export function ReplenishWorkbench() {
 
       {/* 桌面端固定左侧任务栏 */}
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-40 hidden border-r border-[#e0e0e0] bg-white transition-[width] duration-200 lg:block ${
+        className={`fixed top-0 bottom-0 left-0 z-40 hidden border-r border-[#29292e] bg-[#1d1d20] transition-[width] duration-200 lg:block ${
           sidebarCollapsed ? "w-[72px]" : "w-[252px]"
         }`}
       >
@@ -1100,10 +1422,10 @@ export function ReplenishWorkbench() {
             className="fixed inset-0 bg-black/45 backdrop-blur-xs"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <aside className="relative z-10 w-[260px] bg-white">
+          <aside className="relative z-10 w-[260px] bg-[#1d1d20]">
             <button
               onClick={() => setMobileMenuOpen(false)}
-              className="absolute top-3.5 right-3 rounded-full bg-[#f5f5f7] p-1.5 text-[#1d1d1f]"
+              className="absolute top-3.5 right-3 rounded-full bg-[#161618] p-1.5 text-[#ececee]"
             >
               <X className="h-4 w-4" />
             </button>
@@ -1124,23 +1446,23 @@ export function ReplenishWorkbench() {
             <div className="flex items-center gap-3">
               <button
                 onClick={() => setMobileMenuOpen(true)}
-                className="rounded-[8px] p-1.5 text-[#1d1d1f] hover:bg-black/5 lg:hidden"
+                className="rounded-[8px] p-1.5 text-[#ececee] hover:bg-black/5 lg:hidden"
                 aria-label="打开任务栏"
               >
                 <Menu className="h-5 w-5" />
               </button>
               <div>
-                <h1 className="text-[19px] leading-[1.2] font-semibold tracking-[-0.2px] text-[#1d1d1f]">
+                <h1 className="text-[19px] leading-[1.2] font-semibold tracking-[-0.2px] text-[#ececee]">
                   {TAB_META[activeTab].title}
                 </h1>
-                <p className="hidden text-[12px] text-[#7a7a7a] sm:block">
+                <p className="hidden text-[12px] text-[#82828b] sm:block">
                   {TAB_META[activeTab].subtitle}
                 </p>
               </div>
             </div>
 
             <div className="flex items-center gap-2.5 text-[12px]">
-              <span className="hidden rounded-full bg-white px-3 py-1 text-[#333333] ring-1 ring-[#e0e0e0] sm:inline-block">
+              <span className="hidden rounded-full bg-[#1d1d20] px-3 py-1 text-[#d4d4d8] ring-1 ring-[#e0e0e0] sm:inline-block">
                 {SCENARIOS[scenario].shortLabel} · 未来 {horizonDays} 天
               </span>
               <span className="rounded-full bg-[#1d1d1f] px-3 py-1 font-semibold text-white tabular-nums">
@@ -1152,7 +1474,7 @@ export function ReplenishWorkbench() {
 
         {/* 全幅纯白摘要、当日真实气象对比与情景控制区（仅在「智能补货工作台」显示，避免其他页面重复占位） */}
         {activeTab === "workbench" && (
-          <section className="w-full border-b border-[#e0e0e0] bg-white">
+          <section className="w-full border-b border-[#29292e] bg-[#1d1d20]">
           <div className="mx-auto max-w-[1280px] space-y-6 px-6 py-7 sm:px-8">
             {/* 当日真实气象 + AI 预测 vs 银豹公式对比 */}
             <RealWeatherForecastBar
@@ -1199,9 +1521,9 @@ export function ReplenishWorkbench() {
               }
             />
 
-            <div className="flex flex-col justify-between gap-4 border-t border-[#f0f0f0] pt-5 lg:flex-row lg:items-center">
+            <div className="flex flex-col justify-between gap-4 border-t border-[#29292e] pt-5 lg:flex-row lg:items-center">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[12px] text-[#7a7a7a]">公式参考情景</span>
+                <span className="text-[12px] text-[#82828b]">公式参考情景</span>
                 {(Object.keys(SCENARIOS) as ScenarioKey[]).map((key) => {
                   const cfg = SCENARIOS[key];
                   const active = scenario === key;
@@ -1211,8 +1533,8 @@ export function ReplenishWorkbench() {
                       onClick={() => setScenario(key)}
                       className={`rounded-full px-4 py-1.5 text-[13px] transition active:scale-95 ${
                         active
-                          ? "border-2 border-[#0071e3] bg-white font-semibold text-[#1d1d1f]"
-                          : "border border-[#e0e0e0] bg-white text-[#333333] hover:border-[#1d1d1f]/40"
+                          ? "border-2 border-[#0071e3] bg-[#1d1d20] font-semibold text-[#ececee]"
+                          : "border border-[#29292e] bg-[#1d1d20] text-[#d4d4d8] hover:border-[#1d1d1f]/40"
                       }`}
                     >
                       {cfg.shortLabel}
@@ -1222,15 +1544,15 @@ export function ReplenishWorkbench() {
               </div>
 
               <div className="flex items-center gap-2">
-                <span className="text-[12px] text-[#7a7a7a]">常规品周期</span>
+                <span className="text-[12px] text-[#82828b]">常规品周期</span>
                 {[1, 2, 3].map((d) => (
                   <button
                     key={d}
                     onClick={() => setHorizonDays(d)}
                     className={`rounded-full px-3.5 py-1 text-[13px] transition active:scale-95 ${
                       horizonDays === d
-                        ? "border-2 border-[#0071e3] bg-white font-semibold text-[#1d1d1f]"
-                        : "border border-[#e0e0e0] bg-white text-[#333333] hover:border-[#1d1d1f]/40"
+                        ? "border-2 border-[#0071e3] bg-[#1d1d20] font-semibold text-[#ececee]"
+                        : "border border-[#29292e] bg-[#1d1d20] text-[#d4d4d8] hover:border-[#1d1d1f]/40"
                     }`}
                   >
                     {d} 天
@@ -1248,12 +1570,12 @@ export function ReplenishWorkbench() {
                 }}
                 className="apple-card p-5 text-left transition hover:border-[#1d1d1f]/40 active:scale-[0.99]"
               >
-                <div className="text-[12px] text-[#7a7a7a]">3 天内断货高危红警</div>
-                <div className="mt-1.5 text-[30px] leading-[1.1] font-semibold tracking-[-0.3px] text-[#1d1d1f] tabular-nums">
+                <div className="text-[12px] text-[#82828b]">3 天内断货高危红警</div>
+                <div className="mt-1.5 text-[30px] leading-[1.1] font-semibold tracking-[-0.3px] text-[#ececee] tabular-nums">
                   {summary.stockoutCriticalCount}
-                  <span className="ml-1 text-[13px] font-normal text-[#7a7a7a]">SKU</span>
+                  <span className="ml-1 text-[13px] font-normal text-[#82828b]">SKU</span>
                 </div>
-                <div className="mt-2 text-[12px] text-[#0066cc]">筛选高危商品 ›</div>
+                <div className="mt-2 text-[12px] text-[#ceff00]">筛选高危商品 ›</div>
               </button>
 
               <button
@@ -1263,14 +1585,14 @@ export function ReplenishWorkbench() {
                 }}
                 className="apple-card p-5 text-left transition hover:border-[#1d1d1f]/40 active:scale-[0.99]"
               >
-                <div className="text-[12px] text-[#7a7a7a]">今日建议订货（箱规取整）</div>
-                <div className="mt-1.5 text-[30px] leading-[1.1] font-semibold tracking-[-0.3px] text-[#1d1d1f] tabular-nums">
+                <div className="text-[12px] text-[#82828b]">今日建议订货（箱规取整）</div>
+                <div className="mt-1.5 text-[30px] leading-[1.1] font-semibold tracking-[-0.3px] text-[#ececee] tabular-nums">
                   {summary.totalCases}
-                  <span className="ml-1 text-[13px] font-normal text-[#7a7a7a]">
+                  <span className="ml-1 text-[13px] font-normal text-[#82828b]">
                     箱 / {summary.totalUnits} 件
                   </span>
                 </div>
-                <div className="mt-2 text-[12px] text-[#7a7a7a] tabular-nums">
+                <div className="mt-2 text-[12px] text-[#82828b] tabular-nums">
                   成本 ¥{summary.totalOrderCost} · 毛利 ¥{summary.totalEstimatedProfit}
                 </div>
               </button>
@@ -1282,12 +1604,12 @@ export function ReplenishWorkbench() {
                 }}
                 className="apple-card p-5 text-left transition hover:border-[#1d1d1f]/40 active:scale-[0.99]"
               >
-                <div className="text-[12px] text-[#7a7a7a]">在途拦截 · 防重复下单</div>
-                <div className="mt-1.5 text-[30px] leading-[1.1] font-semibold tracking-[-0.3px] text-[#0066cc] tabular-nums">
+                <div className="text-[12px] text-[#82828b]">在途拦截 · 防重复下单</div>
+                <div className="mt-1.5 text-[30px] leading-[1.1] font-semibold tracking-[-0.3px] text-[#ceff00] tabular-nums">
                   {summary.inTransitBlockedCount}
-                  <span className="ml-1 text-[13px] font-normal text-[#7a7a7a]">项拦截</span>
+                  <span className="ml-1 text-[13px] font-normal text-[#82828b]">项拦截</span>
                 </div>
-                <div className="mt-2 text-[12px] text-[#333333] tabular-nums">
+                <div className="mt-2 text-[12px] text-[#d4d4d8] tabular-nums">
                   避免重复压仓 ¥{summary.inTransitSavedCost}
                 </div>
               </button>
@@ -1299,12 +1621,12 @@ export function ReplenishWorkbench() {
                 }}
                 className="apple-card p-5 text-left transition hover:border-[#1d1d1f]/40 active:scale-[0.99]"
               >
-                <div className="text-[12px] text-[#7a7a7a]">临期 / 积压预警</div>
-                <div className="mt-1.5 text-[30px] leading-[1.1] font-semibold tracking-[-0.3px] text-[#1d1d1f] tabular-nums">
+                <div className="text-[12px] text-[#82828b]">临期 / 积压预警</div>
+                <div className="mt-1.5 text-[30px] leading-[1.1] font-semibold tracking-[-0.3px] text-[#ececee] tabular-nums">
                   {summary.expiryRiskCount}
-                  <span className="ml-1 text-[13px] font-normal text-[#7a7a7a]">项出清</span>
+                  <span className="ml-1 text-[13px] font-normal text-[#82828b]">项出清</span>
                 </div>
-                <div className="mt-2 text-[12px] text-[#0066cc]">查看出清方案 ›</div>
+                <div className="mt-2 text-[12px] text-[#ceff00]">查看出清方案 ›</div>
               </button>
             </div>
           </div>
@@ -1338,7 +1660,7 @@ export function ReplenishWorkbench() {
         <main className="mx-auto max-w-[1280px] px-6 py-8 sm:px-8">
           {activeTab === "workbench" && (
             <section className="apple-card overflow-hidden">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#f0f0f0] px-6 py-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#29292e] px-6 py-4">
                 <div className="flex flex-wrap gap-2">
                   {[
                     { key: "all" as FilterKey, label: `全部 (${summary.totalSkus})` },
@@ -1356,25 +1678,78 @@ export function ReplenishWorkbench() {
                   ].map((f) => (
                     <button
                       key={f.key}
-                      onClick={() => setFilter(f.key)}
-                      className={`rounded-full px-3.5 py-1.5 text-[13px] transition active:scale-95 ${
+                      onClick={() => {
+                        setFilter(f.key);
+                        setPage(1);
+                      }}
+                      className={`rounded-[7px] px-3 py-1.5 text-[12px] font-medium transition active:scale-95 ${
                         filter === f.key
-                          ? "bg-[#1d1d1f] font-semibold text-white"
-                          : "bg-[#f5f5f7] text-[#333333] hover:bg-[#e8e8ed]"
+                          ? "bg-[#ceff00] font-semibold text-[#161618]"
+                          : "border border-[#29292e] bg-[#161618] text-[#a0a0a8] hover:border-[#383840] hover:text-[#ececee]"
                       }`}
                     >
                       {f.label}
                     </button>
                   ))}
                 </div>
-                <span className="text-[12px] text-[#7a7a7a]">
-                  点击行展开「流水聚合 + 银豹公式」全链路溯源
-                </span>
+                <div className="relative w-full sm:w-64">
+                  <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#82828b]" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      setPage(1);
+                    }}
+                    placeholder="搜索 69 条码 / SKU / 品名 / 分类"
+                    className="gd-input h-8 w-full pr-3 pl-8 text-xs"
+                  />
+                </div>
               </div>
 
+              {state.skus.length === 0 ? (
+                <div className="px-6 py-14 text-center">
+                  <div className="mx-auto max-w-lg rounded-[12px] border border-[#29292e] bg-[#161618] p-6">
+                    <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#ceff00]">
+                      GETTING STARTED // EMPTY WAREHOUSE
+                    </div>
+                    <h3 className="mt-2 text-lg font-semibold text-[#ececee]">
+                      「{state.storeName}」尚未导入商品数据
+                    </h3>
+                    <p className="mt-1.5 text-xs leading-relaxed text-[#a0a0a8]">
+                      直接拖入牵牛花、银豹或美团闪购导出的 `.xlsx` 表格即可立刻生成断货预警与采购单；您也可以先下载仿真样本或载入 D03 演示仓体验。
+                    </p>
+                    <div className="mt-5 flex flex-wrap justify-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setImportOpen(true)}
+                        className="gd-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs"
+                      >
+                        <FileSpreadsheet className="h-3.5 w-3.5" />
+                        导入 Excel / CSV
+                      </button>
+                      <a
+                        href="/api/samples/qianniuhua"
+                        className="gd-btn-secondary inline-flex items-center gap-1.5 px-4 py-2 text-xs"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        下载牵牛花仿真包
+                      </a>
+                      <button
+                        type="button"
+                        onClick={handleResetD03}
+                        className="gd-btn-secondary inline-flex items-center gap-1.5 px-4 py-2 text-xs text-[#a0a0a8]"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        载入 D03 演示数据
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-[14px]">
-                  <thead className="border-b border-[#e0e0e0] bg-[#fafafc] text-[12px] text-[#7a7a7a]">
+                  <thead className="border-b border-[#29292e] bg-[#161618] font-mono text-[11px] uppercase text-[#82828b]">
                     <tr>
                       <th className="px-6 py-3.5 font-semibold">商品 / ABC / 保质期</th>
                       <th className="px-4 py-3.5 text-right font-semibold">在架 / 在途 / 安全</th>
@@ -1387,8 +1762,8 @@ export function ReplenishWorkbench() {
                       <th className="px-6 py-3.5 text-right font-semibold">操作</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#f0f0f0]">
-                    {filteredResults.map((r: ReplenishmentResult) => {
+                  <tbody className="divide-y divide-[#29292e]">
+                    {paginatedResults.map((r: ReplenishmentResult) => {
                       const isExpanded = expandedSku === r.skuCode;
                       const isEditing = editingSku === r.skuCode;
                       const currentCases = customCases[r.skuCode] ?? r.suggestedCases;
@@ -1397,7 +1772,7 @@ export function ReplenishWorkbench() {
 
                       return (
                         <React.Fragment key={r.skuCode}>
-                          <tr className="transition hover:bg-[#fafafc]">
+                          <tr className="transition hover:bg-[#232327]">
                             <td
                               className="cursor-pointer px-6 py-4"
                               onClick={() =>
@@ -1406,25 +1781,25 @@ export function ReplenishWorkbench() {
                             >
                               <div className="flex items-start gap-2.5">
                                 {isExpanded ? (
-                                  <ChevronDown className="mt-1 h-4 w-4 shrink-0 text-[#7a7a7a]" />
+                                  <ChevronDown className="mt-1 h-4 w-4 shrink-0 text-[#82828b]" />
                                 ) : (
-                                  <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-[#7a7a7a]" />
+                                  <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-[#82828b]" />
                                 )}
                                 <div>
                                   <div className="flex flex-wrap items-center gap-2">
-                                    <span className="font-semibold text-[#1d1d1f]">
+                                    <span className="font-semibold text-[#ececee]">
                                       {r.name}
                                     </span>
-                                    <span className="rounded-full bg-[#f5f5f7] px-2 py-0.5 text-[11px] font-semibold text-[#1d1d1f]">
+                                    <span className="rounded-full bg-[#161618] px-2 py-0.5 text-[11px] font-semibold text-[#ececee]">
                                       {r.abcClass}类
                                     </span>
                                     {r.isShortShelfLife && (
-                                      <span className="rounded-full border border-[#1d1d1f]/20 px-2 py-0.5 text-[11px] text-[#333333]">
+                                      <span className="rounded-full border border-[#1d1d1f]/20 px-2 py-0.5 text-[11px] text-[#d4d4d8]">
                                         极短保 {r.shelfLifeDays}天
                                       </span>
                                     )}
                                   </div>
-                                  <div className="mt-0.5 text-[12px] text-[#7a7a7a]">
+                                  <div className="mt-0.5 text-[12px] text-[#82828b]">
                                     {r.skuCode} · {r.category} · 箱规 {r.casePack}件/箱 · 进价 ¥{r.cost}
                                   </div>
                                 </div>
@@ -1434,7 +1809,7 @@ export function ReplenishWorkbench() {
                             <td className="px-4 py-4 text-right tabular-nums">
                               {isEditing ? (
                                 <div className="flex flex-col items-end gap-1.5">
-                                  <label className="flex items-center gap-1.5 text-[12px] text-[#7a7a7a]">
+                                  <label className="flex items-center gap-1.5 text-[12px] text-[#82828b]">
                                     在架
                                     <input
                                       type="number"
@@ -1446,10 +1821,10 @@ export function ReplenishWorkbench() {
                                           onHandQty: Number(e.target.value),
                                         }))
                                       }
-                                      className="w-16 rounded-[8px] border border-[#0071e3] px-2 py-1 text-right text-[13px] text-[#1d1d1f]"
+                                      className="w-16 rounded-[8px] border border-[#0071e3] px-2 py-1 text-right text-[13px] text-[#ececee]"
                                     />
                                   </label>
-                                  <label className="flex items-center gap-1.5 text-[12px] text-[#7a7a7a]">
+                                  <label className="flex items-center gap-1.5 text-[12px] text-[#82828b]">
                                     在途
                                     <input
                                       type="number"
@@ -1461,10 +1836,10 @@ export function ReplenishWorkbench() {
                                           inTransitQty: Number(e.target.value),
                                         }))
                                       }
-                                      className="w-16 rounded-[8px] border border-[#0071e3] px-2 py-1 text-right text-[13px] text-[#1d1d1f]"
+                                      className="w-16 rounded-[8px] border border-[#0071e3] px-2 py-1 text-right text-[13px] text-[#ececee]"
                                     />
                                   </label>
-                                  <label className="flex items-center gap-1.5 text-[12px] text-[#7a7a7a]">
+                                  <label className="flex items-center gap-1.5 text-[12px] text-[#82828b]">
                                     剩保(天)
                                     <input
                                       type="number"
@@ -1476,29 +1851,29 @@ export function ReplenishWorkbench() {
                                           remainingShelfDays: Number(e.target.value),
                                         }))
                                       }
-                                      className="w-16 rounded-[8px] border border-[#0071e3] px-2 py-1 text-right text-[13px] text-[#1d1d1f]"
+                                      className="w-16 rounded-[8px] border border-[#0071e3] px-2 py-1 text-right text-[13px] text-[#ececee]"
                                     />
                                   </label>
                                 </div>
                               ) : (
                                 <div>
-                                  <span className="font-semibold text-[#1d1d1f]">
+                                  <span className="font-semibold text-[#ececee]">
                                     {r.onHandQty}
                                   </span>
                                   <span className="text-[#d2d2d7]"> / </span>
                                   <span
                                     className={
                                       r.inTransitQty > 0
-                                        ? "font-semibold text-[#0066cc]"
-                                        : "text-[#7a7a7a]"
+                                        ? "font-semibold text-[#ceff00]"
+                                        : "text-[#82828b]"
                                     }
                                   >
                                     +{r.inTransitQty}
                                   </span>
                                   <span className="text-[#d2d2d7]"> / </span>
-                                  <span className="text-[#7a7a7a]">{r.effectiveSafetyStock}</span>
+                                  <span className="text-[#82828b]">{r.effectiveSafetyStock}</span>
                                   {r.inTransitQty > 0 && (
-                                    <div className="text-[11px] text-[#0066cc]">
+                                    <div className="text-[11px] text-[#ceff00]">
                                       {r.etaText}
                                     </div>
                                   )}
@@ -1510,20 +1885,20 @@ export function ReplenishWorkbench() {
                               {aiForecast ? (
                                 <div>
                                   <div className="flex items-center justify-end gap-1.5">
-                                    <span className="text-[12px] text-[#7a7a7a]">
+                                    <span className="text-[12px] text-[#82828b]">
                                       公式 {aiForecast.formulaCases}箱
                                     </span>
                                     <span className="text-[#d2d2d7]">→</span>
-                                    <span className="font-semibold text-[#0066cc]">
+                                    <span className="font-semibold text-[#ceff00]">
                                       AI {aiForecast.aiSuggestedCases}箱
                                     </span>
                                     <span
                                       className={`rounded-full px-1.5 py-0.2 text-[10px] font-semibold ${
                                         aiForecast.deltaCases > 0
-                                          ? "bg-[#0066cc]/10 text-[#0066cc]"
+                                          ? "bg-[#ceff00]/10 text-[#ceff00]"
                                           : aiForecast.deltaCases < 0
                                           ? "bg-[#1d1d1f] text-white"
-                                          : "bg-[#f5f5f7] text-[#7a7a7a]"
+                                          : "bg-[#161618] text-[#82828b]"
                                       }`}
                                     >
                                       {aiForecast.deltaCases > 0
@@ -1533,9 +1908,9 @@ export function ReplenishWorkbench() {
                                         : aiForecast.deltaCases}
                                     </span>
                                   </div>
-                                  <div className="mt-0.5 text-[11px] text-[#7a7a7a]">
+                                  <div className="mt-0.5 text-[11px] text-[#82828b]">
                                     日测 {aiForecast.formulaDailyDemand} →{" "}
-                                    <strong className="font-semibold text-[#1d1d1f]">
+                                    <strong className="font-semibold text-[#ececee]">
                                       {aiForecast.aiPredictedDailyDemand}
                                     </strong>{" "}
                                     件/天
@@ -1543,10 +1918,10 @@ export function ReplenishWorkbench() {
                                 </div>
                               ) : (
                                 <div>
-                                  <div className="font-semibold text-[#1d1d1f]">
+                                  <div className="font-semibold text-[#ececee]">
                                     公式 {r.suggestedCases}箱 ({r.predictedHorizonDemand}件)
                                   </div>
-                                  <div className="text-[11px] text-[#7a7a7a]">
+                                  <div className="text-[11px] text-[#82828b]">
                                     均值 {r.derivedBaseDailyDemand} → 日测{" "}
                                     {r.predictedDailyDemand}
                                   </div>
@@ -1558,8 +1933,8 @@ export function ReplenishWorkbench() {
                               <span
                                 className={
                                   r.netGap > 0
-                                    ? "font-semibold text-[#0066cc]"
-                                    : "text-[#7a7a7a]"
+                                    ? "font-semibold text-[#ceff00]"
+                                    : "text-[#82828b]"
                                 }
                               >
                                 {r.netGap > 0 ? `+${r.netGap}` : r.netGap}
@@ -1568,7 +1943,7 @@ export function ReplenishWorkbench() {
 
                             <td className="px-4 py-4">
                               <div className="flex flex-col items-center">
-                                <div className="inline-flex items-center rounded-full border border-[#e0e0e0] bg-white">
+                                <div className="inline-flex items-center rounded-full border border-[#29292e] bg-[#1d1d20]">
                                   <button
                                     type="button"
                                     onClick={() =>
@@ -1577,13 +1952,13 @@ export function ReplenishWorkbench() {
                                         [r.skuCode]: Math.max(0, (prev[r.skuCode] ?? 0) - 1),
                                       }))
                                     }
-                                    className="px-3 py-1 text-[#333333] transition active:scale-90"
+                                    className="px-3 py-1 text-[#d4d4d8] transition active:scale-90"
                                   >
                                     -
                                   </button>
                                   <span
                                     className={`min-w-[2.2rem] text-center font-semibold tabular-nums ${
-                                      currentCases > 0 ? "text-[#0066cc]" : "text-[#7a7a7a]"
+                                      currentCases > 0 ? "text-[#ceff00]" : "text-[#82828b]"
                                     }`}
                                   >
                                     {currentCases}
@@ -1596,12 +1971,12 @@ export function ReplenishWorkbench() {
                                         [r.skuCode]: (prev[r.skuCode] ?? 0) + 1,
                                       }))
                                     }
-                                    className="px-3 py-1 text-[#333333] transition active:scale-90"
+                                    className="px-3 py-1 text-[#d4d4d8] transition active:scale-90"
                                   >
                                     +
                                   </button>
                                 </div>
-                                <span className="mt-1 text-[11px] text-[#7a7a7a] tabular-nums">
+                                <span className="mt-1 text-[11px] text-[#82828b] tabular-nums">
                                   {currentCases > 0
                                     ? `${currentCases * r.casePack}件 · ¥${(
                                         currentCases *
@@ -1622,10 +1997,10 @@ export function ReplenishWorkbench() {
                                       badge.includes("断货")
                                         ? "bg-[#1d1d1f] font-semibold text-white"
                                         : badge.includes("在途拦截")
-                                        ? "border border-[#0066cc]/35 bg-[#0066cc]/[0.06] font-semibold text-[#0066cc]"
+                                        ? "border border-[#ceff00]/35 bg-[#ceff00]/[0.08] font-semibold text-[#ceff00]"
                                         : badge.includes("副驾驶")
-                                        ? "border border-[#0066cc] text-[#0066cc]"
-                                        : "bg-[#f5f5f7] text-[#333333]"
+                                        ? "border border-[#ceff00] text-[#ceff00]"
+                                        : "bg-[#161618] text-[#d4d4d8]"
                                     }`}
                                   >
                                     {badge}
@@ -1660,7 +2035,7 @@ export function ReplenishWorkbench() {
                                       remainingShelfDays: r.remainingShelfDays,
                                     });
                                   }}
-                                  className="inline-flex items-center gap-1 text-[13px] text-[#0066cc] hover:underline"
+                                  className="inline-flex items-center gap-1 text-[13px] text-[#ceff00] hover:underline"
                                 >
                                   <Edit3 className="h-3.5 w-3.5" />
                                   改库存
@@ -1670,24 +2045,24 @@ export function ReplenishWorkbench() {
                           </tr>
 
                           {isExpanded && (
-                            <tr className="bg-[#f5f5f7]">
+                            <tr className="bg-[#161618]">
                               <td colSpan={7} className="px-8 py-4">
                                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                                  <div className="rounded-[12px] border border-[#e0e0e0] bg-white p-4">
-                                    <div className="text-[12px] font-semibold text-[#7a7a7a]">
+                                  <div className="rounded-[12px] border border-[#29292e] bg-[#1d1d20] p-4">
+                                    <div className="text-[12px] font-semibold text-[#82828b]">
                                       流水聚合 + 银豹公式全链路溯源（采自 {r.salesSampleCount} 条有效流水）
                                     </div>
-                                    <div className="mt-2 font-mono text-[12px] leading-[1.6] text-[#0066cc]">
+                                    <div className="mt-2 font-mono text-[12px] leading-[1.6] text-[#ceff00]">
                                       {r.formulaTrace}
                                     </div>
-                                    <div className="mt-2 text-[12px] text-[#7a7a7a]">
+                                    <div className="mt-2 text-[12px] text-[#82828b]">
                                       仅在架可售：{r.daysOfSupplyOnHand} 天 ｜ 含在途可售：
                                       {r.daysOfSupplyTotal} 天 ｜ 批次剩余保质期：
                                       {r.remainingShelfDays} 天
                                     </div>
                                   </div>
-                                  <div className="rounded-[12px] border border-[#e0e0e0] bg-white p-4">
-                                    <div className="flex items-center justify-between text-[12px] font-semibold text-[#7a7a7a]">
+                                  <div className="rounded-[12px] border border-[#29292e] bg-[#1d1d20] p-4">
+                                    <div className="flex items-center justify-between text-[12px] font-semibold text-[#82828b]">
                                       <span>
                                         {aiForecast
                                           ? `AI 真实气象预测理由（置信度：${aiForecast.confidence}）`
@@ -1696,14 +2071,14 @@ export function ReplenishWorkbench() {
                                           : "银豹规则引擎补货理由"}
                                       </span>
                                       {(aiForecast || aiInsight) && (
-                                        <span className="text-[#0066cc]">AI 推理</span>
+                                        <span className="text-[#ceff00]">AI 推理</span>
                                       )}
                                     </div>
-                                    <p className="mt-2 text-[14px] leading-[1.47] text-[#1d1d1f]">
+                                    <p className="mt-2 text-[14px] leading-[1.47] text-[#ececee]">
                                       {aiForecast?.reasoning || aiInsight?.reason || r.ruleReason}
                                     </p>
                                     {aiForecast && (
-                                      <p className="mt-1.5 text-[12px] text-[#0066cc] tabular-nums">
+                                      <p className="mt-1.5 text-[12px] text-[#ceff00] tabular-nums">
                                         对比：银豹公式 {aiForecast.formulaDailyDemand}件/天（
                                         {aiForecast.formulaCases}箱） vs AI 预测{" "}
                                         {aiForecast.aiPredictedDailyDemand}件/天（
@@ -1711,13 +2086,13 @@ export function ReplenishWorkbench() {
                                       </p>
                                     )}
                                     {r.appliedOverrideReason && (
-                                      <p className="mt-1.5 text-[12px] text-[#0066cc]">
+                                      <p className="mt-1.5 text-[12px] text-[#ceff00]">
                                         副驾驶调参：{r.appliedOverrideReason}（
                                         {r.appliedOverrideMultiplier}×）
                                       </p>
                                     )}
                                     {aiInsight?.riskTip && (
-                                      <p className="mt-1.5 text-[12px] text-[#7a7a7a]">
+                                      <p className="mt-1.5 text-[12px] text-[#82828b]">
                                         风控提醒：{aiInsight.riskTip}
                                       </p>
                                     )}
@@ -1731,7 +2106,40 @@ export function ReplenishWorkbench() {
                     })}
                   </tbody>
                 </table>
+                {filteredResults.length > PAGE_SIZE && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#29292e] bg-[#161618] px-6 py-3 text-xs text-[#a0a0a8]">
+                    <span className="font-mono tabular-nums">
+                      第 {(safePage - 1) * PAGE_SIZE + 1}–
+                      {Math.min(safePage * PAGE_SIZE, filteredResults.length)} 条，共{" "}
+                      {filteredResults.length} 个 SKU
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={safePage <= 1}
+                        onClick={() => setPage((p) => Math.max(1, p - 1))}
+                        className="gd-btn-secondary inline-flex h-8 items-center gap-1 px-2.5 text-xs disabled:opacity-35"
+                      >
+                        <ChevronLeft className="h-3.5 w-3.5" />
+                        上一页
+                      </button>
+                      <span className="font-mono tabular-nums text-[#ececee]">
+                        {safePage} / {totalPages}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={safePage >= totalPages}
+                        onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                        className="gd-btn-secondary inline-flex h-8 items-center gap-1 px-2.5 text-xs disabled:opacity-35"
+                      >
+                        下一页
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
+              )}
             </section>
           )}
 
@@ -1756,32 +2164,32 @@ export function ReplenishWorkbench() {
           {activeTab === "orders" && (
             <section className="space-y-4">
               {state.orders.length === 0 ? (
-                <div className="apple-card p-16 text-center text-[15px] text-[#7a7a7a]">
+                <div className="apple-card p-16 text-center text-[15px] text-[#82828b]">
                   暂无已确认订货单。请在「补货工作台」核对箱数后点击底部「确认下单并回写在途」。
                 </div>
               ) : (
                 state.orders.map((order: PurchaseOrder) => (
                   <div key={order.orderId} className="apple-card p-6">
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#f0f0f0] pb-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#29292e] pb-4">
                       <div>
                         <div className="flex items-center gap-2.5">
-                          <PackageCheck className="h-5 w-5 text-[#0066cc]" />
-                          <span className="text-[17px] font-semibold text-[#1d1d1f]">
+                          <PackageCheck className="h-5 w-5 text-[#ceff00]" />
+                          <span className="text-[17px] font-semibold text-[#ececee]">
                             {order.orderId}
                           </span>
-                          <span className="rounded-full bg-[#f5f5f7] px-2.5 py-0.5 text-[12px] text-[#0066cc]">
+                          <span className="rounded-full bg-[#161618] px-2.5 py-0.5 text-[12px] text-[#ceff00]">
                             已确认 · 已回写在途库存
                           </span>
                         </div>
-                        <p className="mt-1 text-[13px] text-[#7a7a7a]">
+                        <p className="mt-1 text-[13px] text-[#82828b]">
                           {new Date(order.createdAt).toLocaleString("zh-CN")} · {order.scenarioLabel}
                         </p>
                       </div>
                       <div className="text-right tabular-nums">
-                        <div className="text-[17px] font-semibold text-[#1d1d1f]">
+                        <div className="text-[17px] font-semibold text-[#ececee]">
                           共 {order.totalCases} 箱 / {order.totalUnits} 件
                         </div>
-                        <div className="text-[13px] text-[#7a7a7a]">
+                        <div className="text-[13px] text-[#82828b]">
                           采购总额 ¥{order.totalCost.toFixed(2)}
                         </div>
                       </div>
@@ -1790,15 +2198,15 @@ export function ReplenishWorkbench() {
                       {order.lines.map((line) => (
                         <div
                           key={line.skuCode}
-                          className="rounded-[11px] bg-[#f5f5f7] p-3.5 text-[13px]"
+                          className="rounded-[11px] bg-[#161618] p-3.5 text-[13px]"
                         >
-                          <div className="flex justify-between font-semibold text-[#1d1d1f]">
+                          <div className="flex justify-between font-semibold text-[#ececee]">
                             <span>{line.name}</span>
-                            <span className="text-[#0066cc] tabular-nums">
+                            <span className="text-[#ceff00] tabular-nums">
                               +{line.cases}箱 ({line.units}件)
                             </span>
                           </div>
-                          <div className="mt-1 text-[12px] text-[#7a7a7a]">
+                          <div className="mt-1 text-[12px] text-[#82828b]">
                             小计 ¥{line.lineCost.toFixed(2)}
                           </div>
                         </div>
@@ -1822,33 +2230,43 @@ export function ReplenishWorkbench() {
           <div className="mx-auto flex h-[64px] max-w-[1280px] items-center justify-between gap-4 px-6 sm:px-8">
             <div className="flex flex-wrap items-center gap-4 text-[14px]">
               <div className="tabular-nums">
-                <span className="text-[#7a7a7a]">待确认订货：</span>
-                <strong className="font-semibold text-[#1d1d1f]">
+                <span className="text-[#82828b]">待确认订货：</span>
+                <strong className="font-semibold text-[#ececee]">
                   {draftOrderTotals.skuCount} 个 SKU · {draftOrderTotals.cases} 箱（
                   {draftOrderTotals.units} 件）
                 </strong>
               </div>
               <div className="hidden h-4 w-px bg-[#e0e0e0] sm:block" />
               <div className="tabular-nums">
-                <span className="text-[#7a7a7a]">采购成本：</span>
-                <strong className="font-semibold text-[#0066cc]">
+                <span className="text-[#82828b]">采购成本：</span>
+                <strong className="font-semibold text-[#ceff00]">
                   ¥{draftOrderTotals.cost.toFixed(2)}
                 </strong>
               </div>
             </div>
 
-            <div className="flex items-center gap-2.5">
-              <button
-                onClick={handleExportDraftCsv}
-                className="apple-btn-secondary inline-flex items-center gap-1.5 px-4 py-2 text-[14px]"
+            <div className="flex items-center gap-2">
+              <select
+                value={poFormat}
+                onChange={(e) => setPoFormat(e.target.value as PoExportFormat)}
+                className="gd-input h-9 px-2.5 text-xs"
+                title="选择导出采购单格式"
               >
-                <Download className="h-4 w-4" />
-                导出 CSV
+                <option value="qianniuhua">牵牛花采购单 .xlsx</option>
+                <option value="pospal">银豹采购单 .xlsx</option>
+                <option value="supplier">供应商清单 .xlsx</option>
+              </select>
+              <button
+                onClick={() => handleExportDraftXlsx(poFormat)}
+                className="gd-btn-secondary inline-flex h-9 items-center gap-1.5 px-3.5 text-xs"
+              >
+                <Download className="h-3.5 w-3.5" />
+                导出采购单
               </button>
               <button
                 onClick={handleConfirmOrder}
                 disabled={draftOrderTotals.cases <= 0}
-                className="apple-btn-primary inline-flex items-center gap-1.5 px-5 py-2 text-[14px] disabled:opacity-45"
+                className="gd-btn-primary inline-flex h-9 items-center gap-1.5 px-4 text-xs disabled:opacity-45"
               >
                 <PackageCheck className="h-4 w-4" />
                 确认下单并回写在途
@@ -1861,6 +2279,7 @@ export function ReplenishWorkbench() {
       <SettingsModal
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
+        role={sessionRole}
         protocol={llmProtocol}
         baseUrl={llmBaseUrl}
         apiKey={apiKey}
@@ -1873,40 +2292,51 @@ export function ReplenishWorkbench() {
         onSave={async (cfg) => {
           setSavingSettings(true);
           try {
-            const res = await fetch("/api/settings", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(cfg),
-            });
-            const data = await res.json();
-            if (!res.ok) {
-              showToast(data.error || "保存服务端配置失败", true);
-              return;
+            if (sessionRole === "admin") {
+              const res = await fetch("/api/settings", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(cfg),
+              });
+              const data = await res.json();
+              if (!res.ok) {
+                showToast(data.error || "保存服务端配置失败", true);
+                return;
+              }
+              const s = data.settings;
+              setLlmProtocol(s?.protocol || cfg.protocol);
+              setLlmBaseUrl(s?.baseUrl || cfg.baseUrl);
+              setModel(s?.model || cfg.model);
+              setWebhookUrl(s?.webhookUrl ?? cfg.webhookUrl);
+              setHasServerApiKey(Boolean(s?.hasServerApiKey));
+              setMaskedServerApiKey(s?.maskedApiKey || "");
+              setHasEnvApiKey(Boolean(s?.hasEnvApiKey));
+              setApiKey("");
+              showToast("全局大模型与推送配置已同步至服务端。");
+            } else if (sessionRole === "tenant") {
+              const res = await fetch("/api/tenant/settings", {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ webhookUrl: cfg.webhookUrl }),
+              });
+              if (!res.ok) {
+                const data = await res.json();
+                showToast(data.error || "保存租户推送配置失败", true);
+                return;
+              }
+              setWebhookUrl(cfg.webhookUrl);
+              showToast("本店专属企微/飞书 Webhook 已保存至云端。");
+            } else {
+              setWebhookUrl(cfg.webhookUrl);
+              try {
+                localStorage.setItem("opc_notify_webhook", cfg.webhookUrl);
+              } catch {
+                // ignore
+              }
+              showToast("演示会话 Webhook 已保存至当前浏览器。");
             }
-            const s = data.settings;
-            setLlmProtocol(s?.protocol || cfg.protocol);
-            setLlmBaseUrl(s?.baseUrl || cfg.baseUrl);
-            setModel(s?.model || cfg.model);
-            setWebhookUrl(s?.webhookUrl ?? cfg.webhookUrl);
-            setHasServerApiKey(Boolean(s?.hasServerApiKey));
-            setMaskedServerApiKey(s?.maskedApiKey || "");
-            setHasEnvApiKey(Boolean(s?.hasEnvApiKey));
-            // Key 已安全保存至服务端共享，清空前端明文输入态
-            setApiKey("");
-            try {
-              localStorage.setItem("opc_llm_protocol", s?.protocol || cfg.protocol);
-              localStorage.setItem("opc_llm_base_url", s?.baseUrl || cfg.baseUrl);
-              localStorage.removeItem("opc_llm_key");
-              localStorage.setItem("opc_llm_model", s?.model || cfg.model);
-              localStorage.setItem("opc_notify_webhook", s?.webhookUrl ?? cfg.webhookUrl);
-            } catch {
-              // ignore
-            }
-            showToast(
-              `${(s?.protocol || cfg.protocol) === "anthropic" ? "Anthropic 协议" : "OpenAI 兼容协议"} API 配置已同步至服务端，其他访客登录后也可直接使用。`
-            );
           } catch {
-            showToast("同步配置至服务端失败，请检查网络连接", true);
+            showToast("保存配置失败，请检查网络连接", true);
           } finally {
             setSavingSettings(false);
           }
@@ -1917,7 +2347,7 @@ export function ReplenishWorkbench() {
         open={importOpen}
         onClose={() => setImportOpen(false)}
         skus={state.skus}
-        onImportStockCsv={handleImportStockCsv}
+        onImportExcelBatches={handleImportExcelBatches}
         onAppendSales={handleAppendSales}
       />
     </div>
