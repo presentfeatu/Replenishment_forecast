@@ -9,7 +9,14 @@ export const SITE_CONFIG = {
     tagline: '区域连锁与闪电仓的平权版 AI 副店长',
     subTagline: 'OPC HACKATHON 2026 · M1-03 // COMMERCIAL PLAN · 最佳商业潜力奖',
     teamName: 'FreshCast 鲜算补货',
-    domainHint: 'freshcast.ai / freshcast.cn',
+    domainHint: 'freshcast.cn',
+  },
+
+  /** 首批免费试点店铺招募进度（后续有新店报名直接改 enrolledSlots 即可） */
+  pilotProgram: {
+    totalSlots: 10,
+    enrolledSlots: 0,
+    freeTrialDays: 30,
   },
 
   /** 联系方式与可选表单中转端点（请上线前替换为真实信息） */

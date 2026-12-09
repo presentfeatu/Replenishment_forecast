@@ -67,6 +67,69 @@ export function OverviewPage({ onNavigate }: OverviewPageProps) {
             </p>
           </div>
 
+          {/* 首批 10 家免费试点店铺招募横幅 */}
+          {(() => {
+            const { totalSlots, enrolledSlots, freeTrialDays } = SITE_CONFIG.pilotProgram;
+            const remaining = Math.max(0, totalSlots - enrolledSlots);
+            return (
+              <div className="mt-8 rounded-[12px] border border-[#ceff00]/45 bg-[#1d1d20] p-5 sm:p-6">
+                <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+                  <div className="max-w-2xl">
+                    <div className="inline-flex items-center gap-2 rounded-full border border-[#ceff00]/35 bg-[#ceff00]/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#ceff00]">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#ceff00]" />
+                      PILOT RECRUITMENT · 首批试点店铺招募中
+                    </div>
+                    <h2 className="mt-2.5 text-lg font-semibold tracking-tight text-[#ececee] sm:text-xl">
+                      前 {totalSlots} 家报名店铺享 <span className="text-[#ceff00]">0 费用深度试点</span>
+                    </h2>
+                    <p className="mt-1.5 text-xs leading-relaxed text-[#a0a0a8] sm:text-sm">
+                      赠送 {freeTrialDays} 天全功能免费试用 + 1 对 1 协助导入牵牛花 / 银豹历史流水 + 专属断货与降损复盘报告，额满即恢复标准订阅价。
+                    </p>
+                  </div>
+
+                  <div className="flex shrink-0 flex-col gap-3 sm:min-w-[260px]">
+                    <div>
+                      <div className="flex items-baseline justify-between font-mono text-xs">
+                        <span className="text-[#a0a0a8]">当前招募进度</span>
+                        <span className="tabular-nums">
+                          <strong className="text-base font-bold text-[#ceff00]">
+                            {enrolledSlots}
+                          </strong>
+                          <span className="text-[#82828b]"> / {totalSlots} 家</span>
+                        </span>
+                      </div>
+                      <div className="mt-2 grid grid-cols-10 gap-1">
+                        {Array.from({ length: totalSlots }).map((_, idx) => (
+                          <span
+                            key={idx}
+                            className={`h-2 rounded-[2px] transition-colors ${
+                              idx < enrolledSlots
+                                ? 'bg-[#ceff00]'
+                                : 'border border-[#29292e] bg-[#161618]'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                      <div className="mt-1.5 flex items-center justify-between font-mono text-[11px] text-[#82828b]">
+                        <span>仅限 1–30 仓 / 门店优先</span>
+                        <span className="text-[#ececee]">剩余 {remaining} 个名额</span>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('demand')}
+                      className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-[8px] bg-[#ceff00] px-4 text-xs font-semibold text-[#161618] transition hover:bg-[#d9ff33]"
+                    >
+                      立即报名抢占免费名额
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
           <div className="mt-10 grid grid-cols-2 gap-px overflow-hidden rounded-[12px] border border-[#29292e] bg-[#29292e] lg:grid-cols-4">
             {CORE_FACTS.map((fact) => (
               <div key={fact.index} className="bg-[#1d1d20] p-4 sm:p-5">
