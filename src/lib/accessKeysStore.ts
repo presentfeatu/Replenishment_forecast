@@ -175,6 +175,20 @@ export function setAccessKeyStatus(
   return keys[idx];
 }
 
+export function updateAccessKeyCompanyName(
+  keyId: string,
+  companyName: string
+): AccessKeyRecord | null {
+  const trimmed = companyName.trim().slice(0, 40);
+  if (!trimmed) return null;
+  const keys = listAccessKeys();
+  const idx = keys.findIndex((k) => k.keyId === keyId);
+  if (idx === -1) return null;
+  keys[idx] = { ...keys[idx], companyName: trimmed };
+  atomicWriteJson(getAccessKeysFile(), keys);
+  return keys[idx];
+}
+
 export function listTrialRequests(): TrialRequestRecord[] {
   return readJsonArray<TrialRequestRecord>(getTrialRequestsFile()).sort((a, b) =>
     b.createdAt.localeCompare(a.createdAt)

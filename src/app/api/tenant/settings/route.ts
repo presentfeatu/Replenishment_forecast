@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getVerifiedApiSession } from "@/lib/accessKeysStore";
+import {
+  getVerifiedApiSession,
+  updateAccessKeyCompanyName,
+} from "@/lib/accessKeysStore";
 import { getOrInitTenantMeta, updateTenantSettings } from "@/lib/tenantStore";
 import type { CustomColumnMapping } from "@/types/inventory";
 
@@ -28,15 +31,25 @@ export async function PUT(request: NextRequest) {
   }
   try {
     const body = (await request.json()) as {
+      companyName?: string;
       webhookUrl?: string;
       customMappings?: Record<string, CustomColumnMapping>;
     };
+    let updatedCompanyName: string | undefined;
+    if (typeof body.companyName === "string" && body.companyName.trim()) {
+      const trimmed = body.companyName.trim().slice(0, 40);
+      updatedCompanyName = trimmed;
+      if (session.role === "tenant") {
+        updateAccessKeyCompanyName(session.keyId, trimmed);
+      }
+    }
     const meta = updateTenantSettings(session.tenantId, {
       webhookUrl: body.webhookUrl,
       customMappings: body.customMappings,
     });
     return NextResponse.json({
       ok: true,
+      companyName: updatedCompanyName,
       webhookUrl: meta.webhookUrl,
       customMappings: meta.customMappings,
     });

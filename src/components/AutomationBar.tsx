@@ -136,7 +136,7 @@ export function AutomationBar({
           {times.map((t, idx) => (
             <div
               key={idx}
-              className="flex items-center gap-2 rounded-[10px] border border-[#29292e] bg-[#1d1d20] p-2"
+              className="flex min-w-0 items-center gap-1.5 rounded-[10px] border border-[#29292e] bg-[#1d1d20] p-1.5"
             >
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] bg-[#161618] font-mono text-[10px] font-semibold text-[#ceff00]">
                 0{idx + 1}
@@ -145,7 +145,7 @@ export function AutomationBar({
                 value={t}
                 onChange={(val) => handleUpdateTime(idx, val)}
                 size="sm"
-                className="flex-1"
+                className="min-w-0 flex-1"
                 options={(() => {
                   const takenByOthers = new Set(times.filter((_, i) => i !== idx));
                   const filtered = TIME_OPTIONS.filter(
@@ -161,7 +161,7 @@ export function AutomationBar({
                   type="button"
                   onClick={() => handleRemoveTime(idx)}
                   title="移除此时间点"
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] text-[#82828b] transition hover:bg-[#26262a] hover:text-[#ef4444]"
+                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-[#82828b] transition hover:bg-[#26262a] hover:text-[#ef4444]"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>

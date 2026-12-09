@@ -142,6 +142,8 @@ export function ReplenishWorkbench() {
   // 多租户与多仓状态
   const [sessionRole, setSessionRole] = useState<"admin" | "tenant" | "demo">("demo");
   const [companyName, setCompanyName] = useState<string>("公共演示环境 (D03)");
+  const [editingCompanyName, setEditingCompanyName] = useState<boolean>(false);
+  const [companyNameDraft, setCompanyNameDraft] = useState<string>("");
   const [warehouses, setWarehouses] = useState<WarehouseMeta[]>([]);
   const [activeWarehouseId, setActiveWarehouseId] = useState<string>("");
   const [switchingWarehouse, setSwitchingWarehouse] = useState<boolean>(false);
@@ -1004,6 +1006,29 @@ export function ReplenishWorkbench() {
     URL.revokeObjectURL(url);
   };
 
+  const handleSaveCompanyName = async () => {
+    const trimmed = companyNameDraft.trim().slice(0, 40);
+    if (!trimmed) {
+      setEditingCompanyName(false);
+      return;
+    }
+    setCompanyName(trimmed);
+    setEditingCompanyName(false);
+    try {
+      if (sessionRole !== "demo") {
+        await fetch("/api/tenant/settings", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ companyName: trimmed }),
+        });
+      }
+      localStorage.setItem("opc_company_name", trimmed);
+      showToast(`已更新品牌名称为「${trimmed}」`);
+    } catch {
+      showToast("名称已更新（本地生效）");
+    }
+  };
+
   const handleSwitchWarehouse = async (whId: string) => {
     if (!whId || whId === activeWarehouseId || sessionRole === "demo") return;
     setSwitchingWarehouse(true);
@@ -1364,13 +1389,47 @@ export function ReplenishWorkbench() {
               <Store className="h-4 w-4" />
             </div>
             {!collapsed && (
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <div className="truncate font-mono text-[14px] font-semibold tracking-tight text-[#ececee]">
                   fresh<span className="text-[#ceff00]">cast</span>
                 </div>
-                <div className="truncate text-[11px] text-[#82828b]">
-                  {companyName}
-                </div>
+                {editingCompanyName ? (
+                  <div className="mt-0.5 flex items-center gap-1">
+                    <input
+                      type="text"
+                      autoFocus
+                      maxLength={40}
+                      value={companyNameDraft}
+                      onChange={(e) => setCompanyNameDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") void handleSaveCompanyName();
+                        if (e.key === "Escape") setEditingCompanyName(false);
+                      }}
+                      className="gd-input h-5 w-full px-1.5 text-[11px]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void handleSaveCompanyName()}
+                      className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-[#ceff00] text-[#161618]"
+                      title="保存名称"
+                    >
+                      <Check className="h-3 w-3" />
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCompanyNameDraft(companyName);
+                      setEditingCompanyName(true);
+                    }}
+                    title="点击修改品牌 / 门店名称"
+                    className="group flex max-w-full items-center gap-1 text-left text-[11px] text-[#82828b] transition hover:text-[#ececee]"
+                  >
+                    <span className="truncate">{companyName}</span>
+                    <Edit3 className="h-2.5 w-2.5 shrink-0 opacity-0 transition group-hover:opacity-100" />
+                  </button>
+                )}
               </div>
             )}
           </div>
