@@ -30,6 +30,7 @@ import {
   DEFAULT_AUTOMATION_CONFIG,
 } from "@/components/AutomationBar";
 import { CopilotBar } from "@/components/CopilotBar";
+import { DarkSelect } from "@/components/DarkSelect";
 import {
   ImportDataModal,
   SettingsModal,
@@ -1198,18 +1199,16 @@ export function ReplenishWorkbench() {
                 新建仓
               </button>
             </div>
-            <select
+            <DarkSelect
               value={activeWarehouseId}
               disabled={switchingWarehouse}
-              onChange={(e) => handleSwitchWarehouse(e.target.value)}
-              className="gd-input h-9 w-full px-2.5 text-xs"
-            >
-              {warehouses.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name} ({w.skuCount} SKU)
-                </option>
-              ))}
-            </select>
+              onChange={(val) => handleSwitchWarehouse(val)}
+              options={warehouses.map((w) => ({
+                value: w.id,
+                label: w.name,
+                badge: `${w.skuCount} SKU`,
+              }))}
+            />
           </div>
         )}
 
@@ -2246,16 +2245,17 @@ export function ReplenishWorkbench() {
             </div>
 
             <div className="flex items-center gap-2">
-              <select
+              <DarkSelect
                 value={poFormat}
-                onChange={(e) => setPoFormat(e.target.value as PoExportFormat)}
-                className="gd-input h-9 px-2.5 text-xs"
-                title="选择导出采购单格式"
-              >
-                <option value="qianniuhua">牵牛花采购单 .xlsx</option>
-                <option value="pospal">银豹采购单 .xlsx</option>
-                <option value="supplier">供应商清单 .xlsx</option>
-              </select>
+                onChange={(val) => setPoFormat(val as PoExportFormat)}
+                placement="top"
+                className="w-48"
+                options={[
+                  { value: "qianniuhua", label: "牵牛花采购单", badge: ".xlsx" },
+                  { value: "pospal", label: "银豹采购单", badge: ".xlsx" },
+                  { value: "supplier", label: "供应商发单清单", badge: ".xlsx" },
+                ]}
+              />
               <button
                 onClick={() => handleExportDraftXlsx(poFormat)}
                 className="gd-btn-secondary inline-flex h-9 items-center gap-1.5 px-3.5 text-xs"

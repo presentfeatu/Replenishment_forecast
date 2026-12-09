@@ -2,6 +2,7 @@
 
 import React from "react";
 import { CITY_PRESETS } from "@/lib/weatherService";
+import { DarkSelect } from "@/components/DarkSelect";
 import {
   AiForecastComparisonResult,
   RealWeatherData,
@@ -60,17 +61,16 @@ export function RealWeatherForecastBar({
                 <MapPin className="h-3.5 w-3.5" />
                 当日真实气象驱动
               </span>
-              <select
+              <DarkSelect
                 value={cityKey}
-                onChange={(e) => onChangeCity(e.target.value)}
-                className="rounded-full border border-[#29292e] bg-[#1d1d20] px-3 py-1 text-[12px] font-semibold text-[#ececee]"
-              >
-                {CITY_PRESETS.map((c) => (
-                  <option key={c.key} value={c.key}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
+                onChange={onChangeCity}
+                size="sm"
+                className="w-48"
+                options={CITY_PRESETS.map((c) => ({
+                  value: c.key,
+                  label: c.name,
+                }))}
+              />
               <button
                 type="button"
                 onClick={onRefreshWeather}
@@ -84,7 +84,7 @@ export function RealWeatherForecastBar({
                 刷新
               </button>
               {weather && (
-                <span className="rounded-full bg-[#1d1d20] px-2.5 py-0.5 text-[11px] text-[#82828b] ring-1 ring-[#e0e0e0]">
+                <span className="rounded-full bg-[#1d1d20] px-2.5 py-0.5 text-[11px] text-[#82828b] ring-1 ring-[#29292e]">
                   {weather.source === "open_meteo_live"
                     ? "Open-Meteo 当日实时气象"
                     : "本地气象兜底"}
@@ -112,7 +112,7 @@ export function RealWeatherForecastBar({
                   {weather.daily.map((d, i) => (
                     <span
                       key={d.date}
-                      className="rounded-full bg-[#1d1d20] px-2.5 py-1 ring-1 ring-[#e0e0e0] tabular-nums"
+                      className="rounded-full bg-[#1d1d20] px-2.5 py-1 ring-1 ring-[#29292e] tabular-nums"
                     >
                       {i === 0 ? "今日" : i === 1 ? "明日" : "后日"} {d.condition}{" "}
                       {d.tempMin}~{d.tempMax}℃
