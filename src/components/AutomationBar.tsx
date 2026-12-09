@@ -60,27 +60,38 @@ export function AutomationBar({
   onChange,
   onRunNowWithPush,
 }: AutomationBarProps) {
-  const times =
+  const rawTimes =
     Array.isArray(config.scheduledTimes) && config.scheduledTimes.length > 0
-      ? config.scheduledTimes.slice(0, MAX_SCHEDULE_SLOTS)
+      ? config.scheduledTimes
       : [config.dailyBriefingTime || "08:00"];
+  const times = Array.from(new Set(rawTimes))
+    .slice(0, MAX_SCHEDULE_SLOTS)
+    .sort();
 
   const handleUpdateTime = (idx: number, val: string) => {
+    const nextVal = val || "08:00";
+    if (times.some((existing, i) => i !== idx && existing === nextVal)) {
+      return;
+    }
     const next = [...times];
-    next[idx] = val || "08:00";
+    next[idx] = nextVal;
     onChange({
       ...config,
-      scheduledTimes: next.slice(0, MAX_SCHEDULE_SLOTS),
+      scheduledTimes: Array.from(new Set(next)).slice(0, MAX_SCHEDULE_SLOTS).sort(),
     });
   };
 
   const handleAddTime = () => {
     if (times.length >= MAX_SCHEDULE_SLOTS) return;
     const candidate =
-      SUGGESTED_TIMES.find((t) => !times.includes(t)) || "18:00";
+      SUGGESTED_TIMES.find((t) => !times.includes(t)) ||
+      TIME_OPTIONS.find((o) => !times.includes(o.value))?.value ||
+      "18:00";
     onChange({
       ...config,
-      scheduledTimes: [...times, candidate].slice(0, MAX_SCHEDULE_SLOTS),
+      scheduledTimes: Array.from(new Set([...times, candidate]))
+        .slice(0, MAX_SCHEDULE_SLOTS)
+        .sort(),
     });
   };
 
@@ -135,11 +146,15 @@ export function AutomationBar({
                 onChange={(val) => handleUpdateTime(idx, val)}
                 size="sm"
                 className="flex-1"
-                options={
-                  TIME_OPTIONS.some((o) => o.value === t)
-                    ? TIME_OPTIONS
-                    : [{ value: t, label: t, badge: "自定义" }, ...TIME_OPTIONS]
-                }
+                options={(() => {
+                  const takenByOthers = new Set(times.filter((_, i) => i !== idx));
+                  const filtered = TIME_OPTIONS.filter(
+                    (o) => !takenByOthers.has(o.value)
+                  );
+                  return filtered.some((o) => o.value === t)
+                    ? filtered
+                    : [{ value: t, label: t, badge: "当前" }, ...filtered];
+                })()}
               />
               {times.length > 1 && (
                 <button
