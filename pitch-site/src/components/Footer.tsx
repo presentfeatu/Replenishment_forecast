@@ -7,15 +7,14 @@ interface FooterProps {
 
 export function Footer({ onNavigate }: FooterProps) {
   return (
-    <footer className="border-t border-[#29292e] bg-[#161618] py-10">
-      <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 px-4 text-xs text-[#82828b] sm:flex-row sm:items-center sm:px-6">
-        <div>
-          <p className="font-mono font-bold text-[#ececee]">
+    <footer className="border-t border-[#29292e] bg-[#161618] py-4">
+      <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-2 px-4 text-xs text-[#82828b] sm:flex-row sm:items-center sm:px-6">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+          <span className="font-mono font-bold text-[#ececee]">
             Fresh<span className="text-[#ceff00]">Cast</span> · {SITE_CONFIG.brand.zhName}
-          </p>
-          <p className="mt-1">
-            {SITE_CONFIG.brand.tagline}
-          </p>
+          </span>
+          <span className="hidden text-[#29292e] sm:inline">|</span>
+          <span>{SITE_CONFIG.brand.tagline}</span>
         </div>
         <div className="flex flex-wrap items-center gap-4 font-mono">
           <button

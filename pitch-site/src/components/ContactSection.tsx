@@ -500,7 +500,7 @@ export function ContactSection({
               <div className="mt-4 space-y-2.5 text-xs">
                 <div className="flex items-center justify-between gap-2 rounded-[8px] border border-[#29292e] bg-[#161618] px-3.5 py-2.5">
                   <div className="min-w-0 truncate">
-                    <span className="text-[#82828b]">创始人微信：</span>
+                    <span className="text-[#82828b]">商务微信：</span>
                     <strong className="font-mono text-[#ececee]">
                       {SITE_CONFIG.contact.wechatId}
                     </strong>

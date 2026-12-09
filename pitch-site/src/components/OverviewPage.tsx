@@ -54,19 +54,16 @@ export function OverviewPage({ onNavigate }: OverviewPageProps) {
               <span>{SITE_CONFIG.brand.subTagline}</span>
             </div>
 
-            <h1 className="text-3xl font-bold tracking-[-0.03em] text-[#ececee] sm:text-5xl sm:leading-[1.1]">
-              不换 POS 的便利店 AI 补货外挂大脑
+            <h1 className="text-3xl font-bold tracking-[-0.03em] text-[#ececee] sm:text-5xl sm:leading-[1.12]">
+              不换 POS 的 AI 智能补货大脑
               <span className="mt-2 block text-[#ceff00]">
-                把过期报损与极端断货，算成看得见的门店净利润
+                少断货，少报损，多留净利润
               </span>
             </h1>
 
-            <p className="mt-6 max-w-3xl text-sm leading-[1.75] text-[#a0a0a8] sm:text-base">
-              <strong className="text-[#ececee]">鲜算补货（FreshCast）</strong>{' '}
-              面向买不起百万级重型 ERP、又受困于静态 POS 公式的
-              <strong className="text-[#ececee]">即时零售闪电仓（1–30 仓）</strong>与
-              <strong className="text-[#ececee]">区域本土便利店连锁（10–200 店）</strong>。
-              我们用「确定性公式算账 + 可控 AI 副驾驶」跑通 V1 冷启动闭环，并向零 Token 消耗的专用时序模型务实演进。
+            <p className="mt-5 max-w-2xl text-sm leading-[1.7] text-[#a0a0a8] sm:text-base">
+              专为<strong className="text-[#ececee]">即时零售闪电仓（1–30 仓）</strong>与
+              <strong className="text-[#ececee]">区域连锁便利店（10–200 店）</strong>打造。直接接入现有流水，3 分钟输出精准采购单与临期出清方案。
             </p>
           </div>
 
