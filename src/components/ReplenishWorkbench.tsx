@@ -45,6 +45,7 @@ import {
 import { RealWeatherForecastBar } from "@/components/RealWeatherForecastBar";
 import {
   BarChart3,
+  BellRing,
   Bot,
   Check,
   CheckCircle2,
@@ -1564,18 +1565,33 @@ export function ReplenishWorkbench() {
                 setSettingsOpen(true);
                 setMobileMenuOpen(false);
               }}
-              title={collapsed ? "大模型 API 配置" : undefined}
-              className={`flex w-full items-center gap-2.5 rounded-[11px] px-3 py-2 text-[13px] transition hover:bg-[#161618] ${
+              title={
+                collapsed
+                  ? sessionRole === "admin"
+                    ? "模型与群推送配置"
+                    : "飞书 / 企微群推送"
+                  : undefined
+              }
+              className={`flex w-full items-center justify-between gap-2 rounded-[8px] px-3 py-2 text-[13px] text-[#d4d4d8] transition hover:bg-[#232327] ${
                 collapsed ? "justify-center" : ""
-              } ${apiKey || hasEnvApiKey ? "text-[#ceff00] font-semibold" : "text-[#d4d4d8]"}`}
+              }`}
             >
-              <KeyRound className="h-4 w-4 shrink-0" />
-              {!collapsed && (
-                <span>
-                  {apiKey || hasServerApiKey || hasEnvApiKey
-                    ? `${llmProtocol === "anthropic" ? "Anthropic" : "OpenAI"} API 已就绪`
-                    : "配置 API (OpenAI/Anthropic)"}
-                </span>
+              <span className="flex items-center gap-2.5 truncate">
+                {sessionRole === "admin" ? (
+                  <KeyRound className="h-4 w-4 shrink-0 text-[#82828b]" />
+                ) : (
+                  <BellRing className="h-4 w-4 shrink-0 text-[#82828b]" />
+                )}
+                {!collapsed && (
+                  <span className="truncate">
+                    {sessionRole === "admin"
+                      ? "模型与群推送配置"
+                      : "飞书 / 企微群推送"}
+                  </span>
+                )}
+              </span>
+              {!collapsed && webhookUrl && (
+                <span className="h-2 w-2 shrink-0 rounded-full bg-[#22c55e]" />
               )}
             </button>
           </div>

@@ -121,11 +121,11 @@ export function SettingsModal({
         <div className="flex items-center justify-between">
           <div>
             <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#ceff00]">
-              SETTINGS // {isAdmin ? "GLOBAL ADMIN" : "TENANT WEBHOOK"}
+              {isAdmin ? "SETTINGS // GLOBAL ADMIN" : "NOTIFICATION // WEBHOOK"}
             </div>
             <h3 className="mt-1 flex items-center gap-2 text-lg font-semibold text-[#ececee]">
               <KeyRound className="h-4 w-4 text-[#ceff00]" />
-              {isAdmin ? "全局大模型与推送配置" : "本店推送 Webhook 配置"}
+              {isAdmin ? "全局模型与群推送配置" : "群机器人推送配置（飞书 / 企微）"}
             </h3>
           </div>
           <button
@@ -137,14 +137,8 @@ export function SettingsModal({
         </div>
 
         {!isAdmin && (
-          <div className="mt-4 rounded-[8px] border border-[#29292e] bg-[#161618] px-3.5 py-2.5 text-xs text-[#a0a0a8]">
-            大模型算力已由平台服务端统一托管（
-            {hasServerApiKey || hasEnvApiKey ? (
-              <span className="text-[#22c55e]">已就绪 · {model}</span>
-            ) : (
-              <span className="text-[#f59e0b]">本地气象弹性模式</span>
-            )}
-            ）。您只需在此配置专属企微/飞书群机器人 Webhook，不同租户推送完全隔离。
+          <div className="mt-4 rounded-[8px] border border-[#29292e] bg-[#161618] px-3.5 py-2.5 text-xs leading-relaxed text-[#a0a0a8]">
+            绑定您的飞书或企业微信群机器人 Webhook 后，AI 智能店助生成的每日补货晨报与断货红警将自动推送到指定工作群，仅对您的门店生效。
           </div>
         )}
 

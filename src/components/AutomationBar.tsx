@@ -1,9 +1,21 @@
 "use client";
 
 import React from "react";
+import { DarkSelect } from "@/components/DarkSelect";
 import { Bell, Clock, Loader2, Play, Plus, X } from "lucide-react";
 
 export const MAX_SCHEDULE_SLOTS = 3;
+
+const TIME_OPTIONS = Array.from({ length: 36 }, (_, idx) => {
+  const totalMinutes = 6 * 60 + idx * 30; // 06:00 ~ 23:30
+  const hh = String(Math.floor(totalMinutes / 60)).padStart(2, "0");
+  const mm = String(totalMinutes % 60).padStart(2, "0");
+  const val = `${hh}:${mm}`;
+  const hour = Math.floor(totalMinutes / 60);
+  const badge =
+    hour < 10 ? "早班" : hour < 14 ? "午间" : hour < 18 ? "下午" : "晚班";
+  return { value: val, label: val, badge };
+});
 
 export interface AutomationConfig {
   autoForecastEnabled: boolean;
@@ -109,29 +121,34 @@ export function AutomationBar({
           定时预测与晨报推送统一按下方时间点执行，每天最多设定 3 个时间点（如早班 08:00、午补 14:00、晚班 20:00）。
         </p>
 
-        <div className="mt-3 flex flex-wrap items-center gap-2.5">
+        <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
           {times.map((t, idx) => (
             <div
               key={idx}
-              className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#29292e] bg-[#1d1d20] px-2.5 py-1.5"
+              className="flex items-center gap-2 rounded-[10px] border border-[#29292e] bg-[#1d1d20] p-2"
             >
-              <span className="font-mono text-[10px] text-[#82828b]">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] bg-[#161618] font-mono text-[10px] font-semibold text-[#ceff00]">
                 0{idx + 1}
               </span>
-              <input
-                type="time"
+              <DarkSelect
                 value={t}
-                onChange={(e) => handleUpdateTime(idx, e.target.value)}
-                className="bg-transparent font-mono text-xs text-[#ececee] tabular-nums focus:outline-none"
+                onChange={(val) => handleUpdateTime(idx, val)}
+                size="sm"
+                className="flex-1"
+                options={
+                  TIME_OPTIONS.some((o) => o.value === t)
+                    ? TIME_OPTIONS
+                    : [{ value: t, label: t, badge: "自定义" }, ...TIME_OPTIONS]
+                }
               />
               {times.length > 1 && (
                 <button
                   type="button"
                   onClick={() => handleRemoveTime(idx)}
                   title="移除此时间点"
-                  className="rounded p-0.5 text-[#82828b] transition hover:bg-[#26262a] hover:text-[#ef4444]"
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] text-[#82828b] transition hover:bg-[#26262a] hover:text-[#ef4444]"
                 >
-                  <X className="h-3 w-3" />
+                  <X className="h-3.5 w-3.5" />
                 </button>
               )}
             </div>
