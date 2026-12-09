@@ -98,11 +98,69 @@ function buildFallbackWeather(city: CityPreset): RealWeatherData {
   };
 }
 
+async function reverseGeocodeLabel(lat: number, lon: number): Promise<string> {
+  const fallback = `当前定位 (${lat.toFixed(2)}°N, ${lon.toFixed(2)}°E)`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 2800);
+  try {
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&zoom=10&accept-language=zh-CN`,
+      {
+        signal: controller.signal,
+        headers: { "User-Agent": "freshcast-replenish/1.0" },
+        cache: "no-store",
+      }
+    );
+    if (!res.ok) return fallback;
+    const data = (await res.json()) as {
+      address?: {
+        city?: string;
+        town?: string;
+        county?: string;
+        state_district?: string;
+        state?: string;
+      };
+    };
+    const a = data?.address;
+    if (!a) return fallback;
+    const city = a.city || a.state || "";
+    const district = a.county || a.town || a.state_district || "";
+    if (city && district && city !== district) {
+      return `${city} · ${district}`;
+    }
+    return city || district || fallback;
+  } catch {
+    return fallback;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function fetchRealWeatherByCoords(
+  latitude: number,
+  longitude: number,
+  label?: string
+): Promise<RealWeatherData> {
+  const lat = Math.round(latitude * 10000) / 10000;
+  const lon = Math.round(longitude * 10000) / 10000;
+  const resolvedName =
+    label && label.trim() ? label.trim() : await reverseGeocodeLabel(lat, lon);
+  return fetchOpenMeteoForLocation({
+    key: "geo",
+    name: resolvedName,
+    latitude: lat,
+    longitude: lon,
+  });
+}
+
 export async function fetchRealWeather(cityKey?: string): Promise<RealWeatherData> {
   const city =
     CITY_PRESETS.find((c) => c.key === (cityKey || "haikou").toLowerCase()) ||
     CITY_PRESETS[0];
+  return fetchOpenMeteoForLocation(city);
+}
 
+async function fetchOpenMeteoForLocation(city: CityPreset): Promise<RealWeatherData> {
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${city.latitude}&longitude=${city.longitude}&current=temperature_2m,relative_humidity_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max&timezone=Asia%2FShanghai&forecast_days=3`;
 
   const controller = new AbortController();

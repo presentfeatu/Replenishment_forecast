@@ -150,6 +150,12 @@ export function ReplenishWorkbench() {
 
   const [runningAgents, setRunningAgents] = useState<boolean>(false);
   const [cityKey, setCityKey] = useState<string>("haikou");
+  const [geoCoords, setGeoCoords] = useState<{
+    lat: number;
+    lon: number;
+    label?: string;
+  } | null>(null);
+  const [locatingWeather, setLocatingWeather] = useState<boolean>(false);
   const [weather, setWeather] = useState<RealWeatherData | null>(null);
   const [loadingWeather, setLoadingWeather] = useState<boolean>(false);
   const [runningForecast, setRunningForecast] = useState<boolean>(false);
@@ -322,15 +328,22 @@ export function ReplenishWorkbench() {
     [state, scenario, horizonDays, overrides]
   );
 
-  // 拉取当日真实天气数据
+  // 拉取当日真实天气数据（支持预设城市或浏览器真实经纬度）
   const loadRealWeather = useCallback(
-    async (targetCity: string, syncScenario = false) => {
+    async (
+      targetCity: string,
+      syncScenario = false,
+      coords?: { lat: number; lon: number; label?: string } | null
+    ) => {
       setLoadingWeather(true);
       try {
-        const res = await fetch(
-          `/api/weather?city=${encodeURIComponent(targetCity)}`,
-          { cache: "no-store" }
-        );
+        const url =
+          targetCity === "geo" && coords
+            ? `/api/weather?lat=${encodeURIComponent(String(coords.lat))}&lon=${encodeURIComponent(
+                String(coords.lon)
+              )}${coords.label ? `&label=${encodeURIComponent(coords.label)}` : ""}`
+            : `/api/weather?city=${encodeURIComponent(targetCity)}`;
+        const res = await fetch(url, { cache: "no-store" });
         const data = await res.json();
         if (data?.weather) {
           setWeather(data.weather);
@@ -347,9 +360,60 @@ export function ReplenishWorkbench() {
     [showToast]
   );
 
+  const handleLocateWeather = useCallback(() => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      showToast("当前浏览器不支持地理定位，请手动选择城市", true);
+      return;
+    }
+    setLocatingWeather(true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const nextCoords = {
+          lat: pos.coords.latitude,
+          lon: pos.coords.longitude,
+        };
+        setGeoCoords(nextCoords);
+        setCityKey("geo");
+        setAiComparison(null);
+        setOrderBasis("formula");
+        try {
+          localStorage.setItem("opc_geo_coords", JSON.stringify(nextCoords));
+        } catch {
+          // ignore
+        }
+        await loadRealWeather("geo", true, nextCoords);
+        setLocatingWeather(false);
+        showToast("已按当前真实定位刷新当地实时气象。");
+      },
+      (err) => {
+        setLocatingWeather(false);
+        if (err.code === err.PERMISSION_DENIED) {
+          showToast("您拒绝了浏览器定位权限，请在地址栏允许定位或手动选择城市", true);
+        } else {
+          showToast("获取实时定位超时或失败，请检查系统定位设置", true);
+        }
+      },
+      { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 }
+    );
+  }, [loadRealWeather, showToast]);
+
   useEffect(() => {
-    loadRealWeather(cityKey, true);
-  }, [cityKey, loadRealWeather]);
+    try {
+      const savedGeo = localStorage.getItem("opc_geo_coords");
+      if (savedGeo) {
+        const parsed = JSON.parse(savedGeo) as { lat: number; lon: number };
+        if (Number.isFinite(parsed?.lat) && Number.isFinite(parsed?.lon)) {
+          setGeoCoords(parsed);
+          setCityKey("geo");
+          void loadRealWeather("geo", true, parsed);
+          return;
+        }
+      }
+    } catch {
+      // ignore
+    }
+    void loadRealWeather("haikou", true);
+  }, [loadRealWeather]);
 
   // 同步当前下单箱数（优先遵循用户选定的 AI 预测或银豹公式基线）
   useEffect(() => {
@@ -1480,16 +1544,29 @@ export function ReplenishWorkbench() {
               cityKey={cityKey}
               weather={weather}
               loadingWeather={loadingWeather}
+              locatingWeather={locatingWeather}
               runningForecast={runningForecast}
               runningAgents={runningAgents}
               comparison={aiComparison}
               orderBasis={orderBasis}
               onChangeCity={(nextCity) => {
                 setCityKey(nextCity);
+                if (nextCity !== "geo") {
+                  setGeoCoords(null);
+                  try {
+                    localStorage.removeItem("opc_geo_coords");
+                  } catch {
+                    // ignore
+                  }
+                  void loadRealWeather(nextCity, true);
+                } else if (geoCoords) {
+                  void loadRealWeather("geo", true, geoCoords);
+                }
                 setAiComparison(null);
                 setOrderBasis("formula");
               }}
-              onRefreshWeather={() => loadRealWeather(cityKey, false)}
+              onLocateWeather={handleLocateWeather}
+              onRefreshWeather={() => loadRealWeather(cityKey, false, geoCoords)}
               onRunAiForecast={() => void handleRunAiForecast()}
               onChangeOrderBasis={(basis) => {
                 setOrderBasis(basis);

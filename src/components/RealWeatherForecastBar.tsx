@@ -11,6 +11,7 @@ import {
   CloudRain,
   CloudSun,
   Loader2,
+  LocateFixed,
   MapPin,
   RefreshCw,
   Sparkles,
@@ -21,11 +22,13 @@ interface RealWeatherForecastBarProps {
   cityKey: string;
   weather: RealWeatherData | null;
   loadingWeather: boolean;
+  locatingWeather?: boolean;
   runningForecast: boolean;
   runningAgents?: boolean;
   comparison: AiForecastComparisonResult | null;
   orderBasis: "ai" | "formula";
   onChangeCity: (cityKey: string) => void;
+  onLocateWeather?: () => void;
   onRefreshWeather: () => void;
   onRunAiForecast: () => void;
   onChangeOrderBasis: (basis: "ai" | "formula") => void;
@@ -35,11 +38,13 @@ export function RealWeatherForecastBar({
   cityKey,
   weather,
   loadingWeather,
+  locatingWeather = false,
   runningForecast,
   runningAgents = false,
   comparison,
   orderBasis,
   onChangeCity,
+  onLocateWeather,
   onRefreshWeather,
   onRunAiForecast,
   onChangeOrderBasis,
@@ -65,12 +70,33 @@ export function RealWeatherForecastBar({
                 value={cityKey}
                 onChange={onChangeCity}
                 size="sm"
-                className="w-48"
-                options={CITY_PRESETS.map((c) => ({
-                  value: c.key,
-                  label: c.name,
-                }))}
+                className="w-52"
+                options={[
+                  ...(cityKey === "geo" && weather
+                    ? [{ value: "geo", label: weather.city, badge: "当前定位" }]
+                    : []),
+                  ...CITY_PRESETS.map((c) => ({
+                    value: c.key,
+                    label: c.name,
+                  })),
+                ]}
               />
+              {onLocateWeather && (
+                <button
+                  type="button"
+                  onClick={onLocateWeather}
+                  disabled={locatingWeather || loadingWeather}
+                  className="gd-btn-secondary inline-flex h-8 items-center gap-1.5 px-2.5 text-xs text-[#ececee] hover:border-[#ceff00]/60 disabled:opacity-45"
+                  title="获取浏览器真实地理位置并拉取当地实时天气"
+                >
+                  {locatingWeather ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#ceff00]" />
+                  ) : (
+                    <LocateFixed className="h-3.5 w-3.5 text-[#ceff00]" />
+                  )}
+                  <span>{locatingWeather ? "定位中…" : "定位当前位置"}</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onRefreshWeather}
