@@ -1,0 +1,77 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Geist", "PingFang SC", "Hiragino Sans GB", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "Geist Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 4.5rem;
+    font-family: var(--font-sans);
+    color: #ececee;
+    background-color: #161618;
+    color-scheme: dark;
+  }
+
+  body {
+    margin: 0;
+    overflow-x: hidden;
+    background-color: #161618;
+    color: #ececee;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Signature subtle vertical pinstripe texture from pitch-site/DESIGN.md */
+.hero-pinstripe {
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.025) 0px,
+    rgba(255, 255, 255, 0.025) 1px,
+    transparent 1px,
+    transparent 48px
+  );
+}
+
+/* Precision dark range slider with surgical acid-lime thumb */
+input[type="range"].lime-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 9999px;
+  background: #26262a;
+  outline: none;
+}
+
+input[type="range"].lime-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ceff00;
+  border: 3px solid #161618;
+  box-shadow: 0 0 0 1px #ceff00;
+  cursor: pointer;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+input[type="range"].lime-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.1);
+  background: #d9ff33;
+}
+
+input[type="range"].lime-slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ceff00;
+  border: 3px solid #161618;
+  box-shadow: 0 0 0 1px #ceff00;
+  cursor: pointer;
+}

@@ -1,0 +1,303 @@
+import { callLlmJson, resolveLlmConfig } from "./llmClient.ts";
+import type { LlmConfigInput } from "./llmClient.ts";
+import type { EngineSummary } from "./replenishmentEngine.ts";
+import type {
+  AiForecastComparisonResult,
+  RealWeatherData,
+  ReplenishmentResult,
+  SkuAiForecast,
+  StoreState,
+} from "../types/inventory.ts";
+
+function round1(val: number): number {
+  return Math.round(val * 10) / 10;
+}
+
+function round2(val: number): number {
+  return Math.round(val * 100) / 100;
+}
+
+function computeAiForecastRow(
+  formulaRow: ReplenishmentResult,
+  aiPredictedDailyRaw: number,
+  confidence: "高" | "中" | "低",
+  reasoning: string
+): SkuAiForecast {
+  // 防幻觉边界：单日 AI 预测限制在流水均值的 0.25x ~ 3.2x 之间
+  const minBound = Math.max(1, round1(formulaRow.derivedBaseDailyDemand * 0.25));
+  const maxBound = Math.max(5, round1(formulaRow.derivedBaseDailyDemand * 3.2));
+  const aiPredictedDailyDemand = Math.min(
+    maxBound,
+    Math.max(minBound, round1(aiPredictedDailyRaw))
+  );
+
+  // 基于 AI 预测日销量，结合同一套在架/在途/箱规约束计算 AI 建议箱数（确保不漏扣在途）
+  const aiHorizonDemand = Math.ceil(aiPredictedDailyDemand * formulaRow.horizonDays);
+  const aiSafetyStock = formulaRow.isShortShelfLife
+    ? Math.max(2, Math.ceil(aiPredictedDailyDemand * 0.3))
+    : formulaRow.effectiveSafetyStock;
+  const aiNetGap =
+    aiHorizonDemand + aiSafetyStock - formulaRow.onHandQty - formulaRow.inTransitQty;
+
+  const aiSuggestedCases =
+    aiNetGap > 0 ? Math.ceil(aiNetGap / formulaRow.casePack) : 0;
+  const aiSuggestedUnits = aiSuggestedCases * formulaRow.casePack;
+  const aiOrderCost = round2(aiSuggestedUnits * formulaRow.cost);
+
+  return {
+    skuCode: formulaRow.skuCode,
+    formulaDailyDemand: formulaRow.predictedDailyDemand,
+    formulaCases: formulaRow.suggestedCases,
+    aiPredictedDailyDemand,
+    aiSuggestedCases,
+    aiSuggestedUnits,
+    aiOrderCost,
+    deltaDaily: round1(aiPredictedDailyDemand - formulaRow.predictedDailyDemand),
+    deltaCases: aiSuggestedCases - formulaRow.suggestedCases,
+    confidence,
+    reasoning,
+  };
+}
+
+function summarizeComparison(
+  mode: "llm_live" | "weather_model_fallback",
+  modelUsed: string,
+  weather: RealWeatherData,
+  formulaSummary: EngineSummary,
+  overallRationale: string,
+  rows: SkuAiForecast[],
+  warningMessage?: string
+): AiForecastComparisonResult {
+  const bySku: Record<string, SkuAiForecast> = {};
+  let aiTotalCases = 0;
+  let aiTotalCost = 0;
+  let increasedSkuCount = 0;
+  let decreasedSkuCount = 0;
+
+  for (const row of rows) {
+    bySku[row.skuCode] = row;
+    aiTotalCases += row.aiSuggestedCases;
+    aiTotalCost += row.aiOrderCost;
+    if (row.deltaCases > 0) increasedSkuCount += 1;
+    if (row.deltaCases < 0) decreasedSkuCount += 1;
+  }
+
+  aiTotalCost = round2(aiTotalCost);
+  const today = weather.daily[0];
+  const weatherSummary = `${weather.city} · ${weather.todayDate} ${weather.todayWeekday} · 实测 ${weather.currentTemp}℃ ${weather.currentCondition}（湿度 ${weather.currentHumidity}%，今日 ${today?.tempMin ?? "--"}~${today?.tempMax ?? "--"}℃，降水概率 ${today?.precipProb ?? 0}%）`;
+
+  return {
+    mode,
+    modelUsed,
+    generatedAt: new Date().toISOString(),
+    warningMessage,
+    weatherSummary,
+    overallRationale,
+    formulaTotalCases: formulaSummary.totalCases,
+    formulaTotalCost: formulaSummary.totalOrderCost,
+    aiTotalCases,
+    aiTotalCost,
+    deltaCases: aiTotalCases - formulaSummary.totalCases,
+    deltaCost: round2(aiTotalCost - formulaSummary.totalOrderCost),
+    increasedSkuCount,
+    decreasedSkuCount,
+    bySku,
+  };
+}
+
+/**
+ * 本地气象弹性兜底预测（仅在未填 Key 或模型异常时启用）：
+ * 基于当日真实温度、降水概率、品类敏感度与历史报损率推算差异，绝不照抄公式。
+ */
+function buildWeatherFallbackForecast(
+  weather: RealWeatherData,
+  formulaSummary: EngineSummary,
+  warningMessage: string
+): AiForecastComparisonResult {
+  const temp = weather.currentTemp;
+  const precipProb = weather.daily[0]?.precipProb ?? 0;
+  const isRainy = precipProb >= 55 || /雨/.test(weather.currentCondition);
+  const isHot = temp >= 27;
+  const isCool = temp <= 19;
+
+  const rows: SkuAiForecast[] = formulaSummary.results.map((r) => {
+    let multiplier = 1.0;
+    const reasons: string[] = [];
+
+    if (r.category === "常温软饮" || r.skuCode === "SKU-5001") {
+      if (isHot) {
+        multiplier *= 1.18;
+        reasons.push(`实测 ${temp}℃ 偏热，冷饮/水饮弹性上浮 18%`);
+      } else if (isCool) {
+        multiplier *= 0.85;
+        reasons.push(`实测 ${temp}℃ 偏凉，冷饮需求下调 15%`);
+      }
+      if (isRainy) {
+        multiplier *= 0.88;
+        reasons.push(`降水概率 ${precipProb}% 抑制户外随手买`);
+      }
+    } else if (r.category === "鲜食便当") {
+      if (isRainy && r.skuCode === "SKU-2003") {
+        multiplier *= 1.15;
+        reasons.push("阴雨天热食汤面需求较公式更坚挺");
+      } else if (isRainy) {
+        multiplier *= 0.86;
+        reasons.push(`降水概率 ${precipProb}% 减少到店，严控极短保防过期`);
+      }
+      if (r.wasteCount30d > 0) {
+        multiplier *= 0.92;
+        reasons.push(`结合近30天报损 ${r.wasteCount30d} 件做防报损微调`);
+      }
+    } else if (r.isExpiryOrOverstockRisk) {
+      multiplier *= 0.9;
+      reasons.push("当前批次临期且库存充盈，优先去化不加备");
+    } else {
+      reasons.push("该品类受短期天气波动较小，与银豹公式基本一致");
+    }
+
+    const aiDaily = r.predictedDailyDemand * multiplier;
+    return computeAiForecastRow(
+      r,
+      aiDaily,
+      "中",
+      reasons.join("；") + "。"
+    );
+  });
+
+  const overallRationale = `结合今日 ${weather.city} 实测 ${temp}℃ ${weather.currentCondition}（降水概率 ${precipProb}%）与品类气象弹性，本地气象模型对冷饮、极短保鲜食与报损敏感品做出了差异化修正，供与银豹参考公式直观对比。`;
+
+  return summarizeComparison(
+    "weather_model_fallback",
+    "local-weather-elasticity-model",
+    weather,
+    formulaSummary,
+    overallRationale,
+    rows,
+    warningMessage
+  );
+}
+
+export async function runAiWeatherForecast(
+  state: StoreState,
+  formulaSummary: EngineSummary,
+  weather: RealWeatherData,
+  options?: LlmConfigInput
+): Promise<AiForecastComparisonResult> {
+  const config = resolveLlmConfig(options);
+
+  if (!config.apiKey) {
+    return buildWeatherFallbackForecast(
+      weather,
+      formulaSummary,
+      "未检测到 API Key，当前已使用本地气象弹性模型与银豹公式做对比。在左侧「配置 API (OpenAI/Anthropic)」填入 Key 后将由大模型直接结合当日真实天气进行预测推理。"
+    );
+  }
+
+  try {
+    const skuContext = formulaSummary.results.map((r) => ({
+      skuCode: r.skuCode,
+      name: r.name,
+      category: r.category,
+      abc: r.abcClass,
+      shelfLifeDays: r.shelfLifeDays,
+      casePack: r.casePack,
+      onHandQty: r.onHandQty,
+      inTransitQty: r.inTransitQty,
+      remainingShelfDays: r.remainingShelfDays,
+      wasteCount30d: r.wasteCount30d,
+      derivedBaseDailyFromHistory: r.derivedBaseDailyDemand,
+      formulaReferenceDailyDemand: r.predictedDailyDemand,
+      formulaReferenceCases: r.suggestedCases,
+    }));
+
+    const parsed = await callLlmJson<{
+      overallRationale?: string;
+      forecasts?: Array<{
+        skuCode: string;
+        aiPredictedDailyDemand: number;
+        confidence?: "高" | "中" | "低";
+        reasoning?: string;
+      }>;
+    }>({
+      config,
+      temperature: 0.25,
+      systemPrompt: `你是零售供应链「AI 需求预测专家」，请严格以 json 格式输出。
+核心任务：
+1. 银豹公式只作为基准参考（formulaReferenceDailyDemand），你必须结合「今日及未来3天真实天气数据（温度、湿度、降水概率、星期几）」、「D03 历史流水中的天气相关性」以及「历史报损记录」，对全部 12 个 SKU 独立推理出更精准的日均预测销量 aiPredictedDailyDemand。
+2. 思考维度举例：
+   - 气温高/晴朗 → 瓶装水、可乐、无糖茶、现磨冰美式等解渴饮品应高于固定公式或适度上调；
+   - 低温/降雨/高降水概率 → 冷饮下滑，但热食（牛肉面）相对抗跌；极短保鲜食（饭团、三明治）叠加历史过期报损时要审慎控量防报损；
+   - 长尾日用品（手帕纸、电池）天气弹性低，可贴近历史均值。
+3. 中文引号一律用「」，严禁在 JSON 字符串值内出现未转义英文双引号。
+4. 只返回合法 JSON，格式：
+{
+  "overallRationale": "2句话总结今日真实天气对门店整体动销的影响及与银豹参考公式的主要分歧",
+  "forecasts": [
+    {
+      "skuCode": "SKU-1001",
+      "aiPredictedDailyDemand": 64.5,
+      "confidence": "高",
+      "reasoning": "结合今日温度/降水/报损说明为何高于或低于公式参考(35字内)"
+    }
+  ]
+}`,
+      userPrompt: JSON.stringify({
+        todayRealWeather: {
+          city: weather.city,
+          date: weather.todayDate,
+          weekday: weather.todayWeekday,
+          isWeekend: weather.isTodayWeekend,
+          currentTempC: weather.currentTemp,
+          currentHumidityPct: weather.currentHumidity,
+          currentCondition: weather.currentCondition,
+          next3Days: weather.daily,
+        },
+        horizonDays: formulaSummary.horizonDays,
+        historicalWeatherSalesSamples: state.sales.filter((s) => s.isOfficialSample),
+        wasteHistory: state.wastes,
+        skusWithFormulaBaseline: skuContext,
+      }),
+    });
+
+    const aiMap = new Map(
+      (parsed.forecasts || []).map((f) => [f.skuCode.trim().toUpperCase(), f])
+    );
+
+    const rows: SkuAiForecast[] = formulaSummary.results.map((r) => {
+      const hit = aiMap.get(r.skuCode.toUpperCase());
+      if (hit && Number.isFinite(Number(hit.aiPredictedDailyDemand))) {
+        const conf =
+          hit.confidence === "高" || hit.confidence === "低" ? hit.confidence : "中";
+        return computeAiForecastRow(
+          r,
+          Number(hit.aiPredictedDailyDemand),
+          conf,
+          hit.reasoning || "结合当日真实天气与历史动销特征推理得出。"
+        );
+      }
+      return computeAiForecastRow(
+        r,
+        r.predictedDailyDemand,
+        "中",
+        "模型未对该长尾品做额外偏移，沿用参考基线。"
+      );
+    });
+
+    return summarizeComparison(
+      "llm_live",
+      `${config.protocol === "anthropic" ? "Anthropic" : "OpenAI"} · ${config.model}`,
+      weather,
+      formulaSummary,
+      parsed.overallRationale ||
+        `已结合 ${weather.city} 今日实测 ${weather.currentTemp}℃ ${weather.currentCondition} 完成全店 12 SKU 大模型独立需求预测。`,
+      rows
+    );
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "大模型预测调用异常";
+    return buildWeatherFallbackForecast(
+      weather,
+      formulaSummary,
+      `大模型实时预测失败，已降级为本地气象弹性模型：${msg}`
+    );
+  }
+}

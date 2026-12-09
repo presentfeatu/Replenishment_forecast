@@ -1,0 +1,507 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { Copy, Check, Mail, Send, Building2, Briefcase, Sparkles } from 'lucide-react';
+import { SITE_CONFIG } from '../config/siteConfig';
+import { buildMailtoUrl, formatLeadSummary, type LeadFormPayload } from '../lib/leadFormatter';
+import {
+  applyPrefillRequest,
+  applyRoleSwitch,
+  DEFAULT_SCALE_BY_ROLE,
+  DEMAND_INTENTS,
+  INVESTOR_INTENTS,
+  type ContactPrefillRequest,
+  type ContactRole,
+} from '../lib/contactState';
+
+interface ContactSectionProps {
+  activeRole: ContactRole;
+  onRoleChange: (role: ContactRole) => void;
+  prefillRequest: ContactPrefillRequest | null;
+}
+
+async function copyToClipboardSafe(text: string): Promise<boolean> {
+  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fall through to legacy textarea copy
+    }
+  }
+
+  if (typeof document === 'undefined') {
+    return false;
+  }
+
+  try {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    textarea.style.pointerEvents = 'none';
+    document.body.appendChild(textarea);
+    textarea.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(textarea);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+export function ContactSection({
+  activeRole,
+  onRoleChange,
+  prefillRequest,
+}: ContactSectionProps) {
+  const [name, setName] = useState('');
+  const [organization, setOrganization] = useState('');
+  const [scaleOrStage, setScaleOrStage] = useState<string>(DEFAULT_SCALE_BY_ROLE[activeRole]);
+  const [posSystem, setPosSystem] = useState('美团闪电仓 / 牵牛花');
+  const [intent, setIntent] = useState<string>(
+    activeRole === 'demand' ? DEMAND_INTENTS[0] : INVESTOR_INTENTS[0],
+  );
+  const [contact, setContact] = useState('');
+  const [notes, setNotes] = useState('');
+
+  const [generatedSummary, setGeneratedSummary] = useState<string | null>(null);
+  const [mailtoHref, setMailtoHref] = useState<string>('');
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [copyFailedKey, setCopyFailedKey] = useState<string | null>(null);
+  const [endpointStatus, setEndpointStatus] = useState<'idle' | 'sending' | 'sent' | 'failed'>(
+    'idle',
+  );
+
+  useEffect(() => {
+    const next = applyRoleSwitch(
+      { role: activeRole === 'demand' ? 'investor' : 'demand', scaleOrStage, intent },
+      activeRole,
+    );
+    const validIntents: readonly string[] =
+      activeRole === 'demand' ? DEMAND_INTENTS : INVESTOR_INTENTS;
+    if (!validIntents.includes(intent)) {
+      setIntent(next.intent);
+      setScaleOrStage(next.scaleOrStage);
+      setGeneratedSummary(null);
+      setEndpointStatus('idle');
+    }
+  }, [activeRole]);
+
+  useEffect(() => {
+    if (!prefillRequest) return;
+    const next = applyPrefillRequest(
+      { role: activeRole, scaleOrStage, intent },
+      prefillRequest,
+    );
+    setScaleOrStage(next.scaleOrStage);
+    setIntent(next.intent);
+    setGeneratedSummary(null);
+    setEndpointStatus('idle');
+  }, [prefillRequest]);
+
+  function handleTabClick(nextRole: ContactRole) {
+    if (nextRole === activeRole) return;
+    const next = applyRoleSwitch({ role: activeRole, scaleOrStage, intent }, nextRole);
+    setScaleOrStage(next.scaleOrStage);
+    setIntent(next.intent);
+    setGeneratedSummary(null);
+    setEndpointStatus('idle');
+    onRoleChange(nextRole);
+  }
+
+  async function copyText(key: string, text: string) {
+    const ok = await copyToClipboardSafe(text);
+    if (ok) {
+      setCopyFailedKey(null);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey(null), 2000);
+    } else {
+      setCopiedKey(null);
+      setCopyFailedKey(key);
+      setTimeout(() => setCopyFailedKey(null), 3000);
+    }
+  }
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    const payload: LeadFormPayload = {
+      role: activeRole,
+      name,
+      organization,
+      scaleOrStage,
+      posSystem: activeRole === 'demand' ? posSystem : undefined,
+      intent,
+      contact,
+      notes,
+    };
+
+    const summary = formatLeadSummary(payload);
+    setGeneratedSummary(summary);
+    setMailtoHref(buildMailtoUrl(SITE_CONFIG.contact.email, payload));
+
+    if (SITE_CONFIG.contact.leadEndpointUrl) {
+      setEndpointStatus('sending');
+      try {
+        const res = await fetch(SITE_CONFIG.contact.leadEndpointUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        setEndpointStatus(res.ok ? 'sent' : 'failed');
+      } catch {
+        setEndpointStatus('failed');
+      }
+    }
+  }
+
+  const intentOptions = activeRole === 'demand' ? DEMAND_INTENTS : INVESTOR_INTENTS;
+
+  const inputClass =
+    'mt-1.5 w-full rounded-[8px] border border-[#29292e] bg-[#161618] px-3.5 py-2.5 text-sm text-[#ececee] placeholder-[#4d4d55] outline-none transition-colors focus:border-[#ceff00]';
+
+  return (
+    <section id="contact" className="bg-[#161618] py-16 sm:py-24">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6">
+        <div className="max-w-3xl">
+          <span className="font-mono text-xs uppercase tracking-widest text-[#ceff00]">
+            09 // DUAL-CHANNEL CONVERSION
+          </span>
+          <h2 className="mt-3 text-2xl font-semibold tracking-tight text-[#ececee] sm:text-4xl">
+            下一步：用 15 分钟实机演示或 4 周影子试点开启合作
+          </h2>
+          <p className="mt-3 text-sm leading-relaxed text-[#a0a0a8]">
+            无论您是 OPC 企业需求方、闪电仓/区域连锁负责人，还是关注垂直零售 AI 的投资人，提交后即可生成规范意向单，一键复制发微信或直发邮件。
+          </p>
+        </div>
+
+        <div className="mt-8 grid grid-cols-1 gap-5 lg:grid-cols-12">
+          {/* 左侧：双 Tab 留资表单 */}
+          <div className="rounded-[12px] border border-[#29292e] bg-[#1d1d20] p-6 sm:p-8 lg:col-span-7">
+            <div className="grid grid-cols-2 gap-1.5 rounded-[8px] border border-[#29292e] bg-[#161618] p-1">
+              <button
+                type="button"
+                onClick={() => handleTabClick('demand')}
+                className={`flex items-center justify-center gap-2 rounded-[6px] py-2.5 text-xs font-semibold transition-colors ${
+                  activeRole === 'demand'
+                    ? 'bg-[#ceff00] text-[#161618]'
+                    : 'text-[#a0a0a8] hover:text-[#ececee]'
+                }`}
+              >
+                <Building2 className="h-4 w-4" />
+                <span>需求方 / 闪电仓 / 连锁</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleTabClick('investor')}
+                className={`flex items-center justify-center gap-2 rounded-[6px] py-2.5 text-xs font-semibold transition-colors ${
+                  activeRole === 'investor'
+                    ? 'bg-[#ceff00] text-[#161618]'
+                    : 'text-[#a0a0a8] hover:text-[#ececee]'
+                }`}
+              >
+                <Briefcase className="h-4 w-4" />
+                <span>投资人 / 生态伙伴</span>
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="lead-name" className="block font-mono text-xs text-[#a0a0a8]">
+                    您的称呼 <span className="text-[#ceff00]">*</span>
+                  </label>
+                  <input
+                    id="lead-name"
+                    required
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="如：王总 / 李经理"
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="lead-org" className="block font-mono text-xs text-[#a0a0a8]">
+                    {activeRole === 'demand' ? '企业 / 连锁或仓品牌' : '基金 / 机构名称'}{' '}
+                    <span className="text-[#ceff00]">*</span>
+                  </label>
+                  <input
+                    id="lead-org"
+                    required
+                    type="text"
+                    value={organization}
+                    onChange={(e) => setOrganization(e.target.value)}
+                    placeholder={
+                      activeRole === 'demand' ? '如：海口 XX 闪电仓 / XX 连锁' : '如：XX 消费科技基金'
+                    }
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="lead-scale" className="block font-mono text-xs text-[#a0a0a8]">
+                    {activeRole === 'demand' ? '门店 / 前置仓规模' : '主要关注阶段'}
+                  </label>
+                  <input
+                    id="lead-scale"
+                    type="text"
+                    value={scaleOrStage}
+                    onChange={(e) => setScaleOrStage(e.target.value)}
+                    className={inputClass}
+                  />
+                </div>
+
+                {activeRole === 'demand' ? (
+                  <div>
+                    <label htmlFor="lead-pos" className="block font-mono text-xs text-[#a0a0a8]">
+                      当前 POS / 订单系统
+                    </label>
+                    <select
+                      id="lead-pos"
+                      value={posSystem}
+                      onChange={(e) => setPosSystem(e.target.value)}
+                      className={inputClass}
+                    >
+                      <option value="美团闪电仓 / 牵牛花">美团闪电仓 / 牵牛花</option>
+                      <option value="银豹 POS">银豹 POS</option>
+                      <option value="科脉 / 思迅 / 海鼎">科脉 / 思迅 / 海鼎</option>
+                      <option value="自研或其他 POS">自研或其他 POS</option>
+                    </select>
+                  </div>
+                ) : (
+                  <div>
+                    <label htmlFor="lead-contact-inv" className="block font-mono text-xs text-[#a0a0a8]">
+                      联系方式（微信 / 手机 / 邮箱） <span className="text-[#ceff00]">*</span>
+                    </label>
+                    <input
+                      id="lead-contact-inv"
+                      required
+                      type="text"
+                      value={contact}
+                      onChange={(e) => setContact(e.target.value)}
+                      placeholder="方便我们第一时间发送 BP"
+                      className={inputClass}
+                    />
+                  </div>
+                )}
+              </div>
+
+              {activeRole === 'demand' && (
+                <div>
+                  <label htmlFor="lead-contact-dem" className="block font-mono text-xs text-[#a0a0a8]">
+                    联系方式（微信 / 手机号） <span className="text-[#ceff00]">*</span>
+                  </label>
+                  <input
+                    id="lead-contact-dem"
+                    required
+                    type="text"
+                    value={contact}
+                    onChange={(e) => setContact(e.target.value)}
+                    placeholder="用于安排 15 分钟实机演示或影子试点对接"
+                    className={inputClass}
+                  />
+                </div>
+              )}
+
+              <div>
+                <span className="block font-mono text-xs text-[#a0a0a8]">核心合作意向</span>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {intentOptions.map((opt) => (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={() => setIntent(opt)}
+                      className={`rounded-[6px] border px-3 py-1.5 text-xs font-medium transition-colors ${
+                        intent === opt
+                          ? 'border-[#ceff00] bg-[#ceff00] font-semibold text-[#161618]'
+                          : 'border-[#29292e] bg-[#161618] text-[#a0a0a8] hover:border-[#383840] hover:text-[#ececee]'
+                      }`}
+                    >
+                      {opt}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="lead-notes" className="block font-mono text-xs text-[#a0a0a8]">
+                  补充说明（选填）
+                </label>
+                <textarea
+                  id="lead-notes"
+                  rows={2}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder={
+                    activeRole === 'demand'
+                      ? '如：目前最头疼的是鲜食报损、多平台库存割裂还是台风/旅游波动？'
+                      : '如：重点关注单店 UE、闪电仓试点进度或期望沟通的时间窗口'
+                  }
+                  className={inputClass}
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-[8px] bg-[#ceff00] py-3 text-sm font-semibold text-[#161618] transition-colors hover:bg-[#d9ff33]"
+              >
+                <Send className="h-4 w-4" />
+                <span>生成对接意向单并获取直联方式</span>
+              </button>
+            </form>
+
+            {generatedSummary && (
+              <div className="mt-6 rounded-[10px] border border-[#ceff00]/40 bg-[#161618] p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono text-xs font-semibold text-[#ceff00]">
+                    GENERATED // 规范对接意向单（纯静态零隐私留存）
+                  </span>
+                  {endpointStatus === 'sent' && (
+                    <span className="font-mono text-[11px] text-[#22c55e]">已同步通知项目组</span>
+                  )}
+                  {endpointStatus === 'failed' && (
+                    <span className="font-mono text-[11px] text-[#f59e0b]">
+                      自动推送未达，请直接复制发微信或发邮件
+                    </span>
+                  )}
+                </div>
+                <pre className="mt-3 whitespace-pre-wrap rounded-[8px] border border-[#29292e] bg-[#1d1d20] p-3.5 font-mono text-xs leading-relaxed text-[#ececee]">
+                  {generatedSummary}
+                </pre>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => copyText('summary', generatedSummary)}
+                    className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#ceff00] px-4 py-2 text-xs font-semibold text-[#161618] hover:bg-[#d9ff33]"
+                  >
+                    {copiedKey === 'summary' ? (
+                      <>
+                        <Check className="h-3.5 w-3.5" />
+                        <span>已复制，直接粘贴发微信</span>
+                      </>
+                    ) : copyFailedKey === 'summary' ? (
+                      <span>浏览器禁止自动复制，请长按上方文本手动复制</span>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" />
+                        <span>一键复制意向单（发微信）</span>
+                      </>
+                    )}
+                  </button>
+                  <a
+                    href={mailtoHref}
+                    className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#29292e] bg-[#1d1d20] px-4 py-2 text-xs font-medium text-[#ececee] hover:border-[#383840] hover:bg-[#232327]"
+                  >
+                    <Mail className="h-3.5 w-3.5 text-[#ceff00]" />
+                    <span>一键唤起邮件发送</span>
+                  </a>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* 右侧：项目阶段、融资诉求与直联卡片 */}
+          <div className="flex flex-col justify-between gap-4 lg:col-span-5">
+            <div className="rounded-[12px] border border-[#29292e] bg-[#1d1d20] p-6">
+              <div className="inline-flex items-center gap-1.5 rounded-[4px] border border-[#ceff00]/30 bg-[#ceff00]/10 px-2.5 py-1 font-mono text-[11px] font-semibold text-[#ceff00]">
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>STAGE & RESOURCE REQUEST</span>
+              </div>
+              <h3 className="mt-4 text-lg font-semibold text-[#ececee]">
+                {SITE_CONFIG.financing.stage}
+              </h3>
+              <p className="mt-3 text-xs leading-relaxed text-[#a0a0a8]">
+                <strong className="text-[#ececee]">融资定位：</strong>
+                {SITE_CONFIG.financing.targetFunding}
+              </p>
+              <p className="mt-2 text-xs leading-relaxed text-[#a0a0a8]">
+                <strong className="text-[#ececee]">资金规划：</strong>
+                {SITE_CONFIG.financing.fundUsage}
+              </p>
+              <div className="mt-4 border-t border-[#29292e] pt-4">
+                <p className="font-mono text-xs font-semibold text-[#ececee]">
+                  我们正在寻找 3 类关键伙伴：
+                </p>
+                <ul className="mt-2.5 space-y-2 text-xs leading-relaxed text-[#a0a0a8]">
+                  {SITE_CONFIG.financing.strategicResourcesNeeded.map((item) => (
+                    <li key={item}>• {item}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+
+            <div className="rounded-[12px] border border-[#29292e] bg-[#1d1d20] p-6">
+              <h3 className="text-sm font-semibold text-[#ececee]">
+                项目组直联方式 · {SITE_CONFIG.brand.teamName}
+              </h3>
+              <p className="mt-1 font-mono text-xs text-[#82828b]">{SITE_CONFIG.contact.city}</p>
+
+              <div className="mt-4 space-y-2.5 text-xs">
+                <div className="flex items-center justify-between gap-2 rounded-[8px] border border-[#29292e] bg-[#161618] px-3.5 py-2.5">
+                  <div className="min-w-0 truncate">
+                    <span className="text-[#82828b]">创始人微信：</span>
+                    <strong className="font-mono text-[#ececee]">
+                      {SITE_CONFIG.contact.wechatId}
+                    </strong>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => copyText('wechat', SITE_CONFIG.contact.wechatId)}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-[6px] border border-[#29292e] bg-[#1d1d20] px-2.5 py-1 font-mono text-[11px] font-medium text-[#ceff00] hover:border-[#ceff00]/50"
+                  >
+                    {copiedKey === 'wechat' ? (
+                      <>
+                        <Check className="h-3 w-3 text-[#22c55e]" />
+                        <span>已复制</span>
+                      </>
+                    ) : copyFailedKey === 'wechat' ? (
+                      <span className="text-[#f59e0b]">手动复制</span>
+                    ) : (
+                      <>
+                        <Copy className="h-3 w-3" />
+                        <span>复制</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 rounded-[8px] border border-[#29292e] bg-[#161618] px-3.5 py-2.5">
+                  <div className="min-w-0 truncate">
+                    <span className="text-[#82828b]">商务邮箱：</span>
+                    <strong className="font-mono text-[#ececee]">
+                      {SITE_CONFIG.contact.email}
+                    </strong>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => copyText('email', SITE_CONFIG.contact.email)}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-[6px] border border-[#29292e] bg-[#1d1d20] px-2.5 py-1 font-mono text-[11px] font-medium text-[#ceff00] hover:border-[#ceff00]/50"
+                  >
+                    {copiedKey === 'email' ? (
+                      <>
+                        <Check className="h-3 w-3 text-[#22c55e]" />
+                        <span>已复制</span>
+                      </>
+                    ) : copyFailedKey === 'email' ? (
+                      <span className="text-[#f59e0b]">手动复制</span>
+                    ) : (
+                      <>
+                        <Copy className="h-3 w-3" />
+                        <span>复制</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+              <p className="mt-3 font-mono text-[11px] text-[#82828b]">
+                CONFIG: 所有联系方式、定价与融资文案均集中在 <code>src/config/siteConfig.ts</code>
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

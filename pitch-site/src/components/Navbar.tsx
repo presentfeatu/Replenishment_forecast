@@ -1,0 +1,127 @@
+import { useState } from 'react';
+import { Menu, X, ArrowUpRight, Terminal } from 'lucide-react';
+import type { PageView } from '../types/audience';
+import { SITE_CONFIG } from '../config/siteConfig';
+
+interface NavbarProps {
+  currentView: PageView;
+  onNavigate: (view: PageView) => void;
+  onQuickContact: () => void;
+}
+
+const VIEW_TABS: { value: PageView; label: string; sub: string }[] = [
+  { value: 'overview', label: '项目总览', sub: 'Overview' },
+  { value: 'demand', label: '需求方视角', sub: 'For Retailers' },
+  { value: 'investor', label: '投资人视角', sub: 'For Investors' },
+];
+
+export function Navbar({ currentView, onNavigate, onQuickContact }: NavbarProps) {
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  return (
+    <header className="sticky top-0 z-50 border-b border-[#29292e] bg-[#161618]/90 backdrop-blur-md">
+      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+        <button
+          type="button"
+          onClick={() => onNavigate('overview')}
+          className="flex shrink-0 items-center gap-2.5 text-left"
+        >
+          <div className="flex h-7 w-7 items-center justify-center rounded-[6px] border border-[#29292e] bg-[#1d1d20] text-[#ceff00]">
+            <Terminal className="h-3.5 w-3.5" />
+          </div>
+          <div className="flex items-center gap-2 font-mono text-sm font-semibold tracking-tight text-[#ececee]">
+            <span>
+              fresh<span className="text-[#ceff00]">cast</span>.ai
+            </span>
+            <span className="hidden border-l border-[#29292e] pl-2 font-sans text-xs font-medium text-[#a0a0a8] sm:inline">
+              {SITE_CONFIG.brand.zhName}
+            </span>
+          </div>
+        </button>
+
+        {/* Clean 3-page switcher in center */}
+        <nav
+          className="hidden items-center rounded-[8px] border border-[#29292e] bg-[#1d1d20] p-0.5 md:inline-flex"
+          aria-label="页面导航"
+        >
+          {VIEW_TABS.map((tab) => {
+            const active = currentView === tab.value;
+            return (
+              <button
+                key={tab.value}
+                type="button"
+                onClick={() => onNavigate(tab.value)}
+                className={`whitespace-nowrap rounded-[6px] px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                  active
+                    ? 'bg-[#ceff00] font-semibold text-[#161618]'
+                    : 'text-[#a0a0a8] hover:text-[#ececee]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="hidden shrink-0 items-center md:flex">
+          <button
+            type="button"
+            onClick={onQuickContact}
+            className="inline-flex items-center gap-1 whitespace-nowrap rounded-[8px] border border-[#29292e] bg-[#1d1d20] px-3.5 py-1.5 text-xs font-medium text-[#ececee] transition-colors hover:border-[#ceff00] hover:text-[#ceff00]"
+          >
+            <span>预约对接</span>
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setMobileOpen((v) => !v)}
+          className="inline-flex h-8 w-8 items-center justify-center rounded-[6px] border border-[#29292e] bg-[#1d1d20] text-[#ececee] md:hidden"
+          aria-label="打开菜单"
+        >
+          {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+        </button>
+      </div>
+
+      {mobileOpen && (
+        <div className="border-t border-[#29292e] bg-[#161618] px-4 py-4 md:hidden">
+          <div className="flex flex-col gap-2">
+            {VIEW_TABS.map((tab) => {
+              const active = currentView === tab.value;
+              return (
+                <button
+                  key={tab.value}
+                  type="button"
+                  onClick={() => {
+                    setMobileOpen(false);
+                    onNavigate(tab.value);
+                  }}
+                  className={`flex items-center justify-between rounded-[8px] border px-3.5 py-2.5 text-xs font-medium ${
+                    active
+                      ? 'border-[#ceff00] bg-[#ceff00] font-semibold text-[#161618]'
+                      : 'border-[#29292e] bg-[#1d1d20] text-[#ececee]'
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  <span className="font-mono text-[10px] opacity-70">{tab.sub}</span>
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false);
+                onQuickContact();
+              }}
+              className="mt-1 flex items-center justify-center gap-1 rounded-[8px] border border-[#ceff00]/40 bg-[#ceff00]/10 py-2 text-xs font-semibold text-[#ceff00]"
+            >
+              <span>直接预约对接</span>
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+    </header>
+  );
+}

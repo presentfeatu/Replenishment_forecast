@@ -1,0 +1,112 @@
+import { useEffect, useRef, useState } from 'react';
+import { parseHashToView, viewToHash, type PageView } from './types/audience';
+import type { ContactPrefillRequest, ContactRole } from './lib/contactState';
+import { Navbar } from './components/Navbar';
+import { OverviewPage } from './components/OverviewPage';
+import { DemandPage } from './components/DemandPage';
+import { InvestorPage } from './components/InvestorPage';
+import { Footer } from './components/Footer';
+
+export function App() {
+  const [currentView, setCurrentView] = useState<PageView>(() =>
+    typeof window !== 'undefined' ? parseHashToView(window.location.hash) : 'overview',
+  );
+  const [contactRole, setContactRole] = useState<ContactRole>('demand');
+  const [prefillRequest, setPrefillRequest] = useState<ContactPrefillRequest | null>(null);
+  const prefillSeq = useRef(0);
+
+  // Sync with browser Back / Forward hash navigation
+  useEffect(() => {
+    function handleHashChange() {
+      const next = parseHashToView(window.location.hash);
+      setCurrentView(next);
+      if (next === 'demand' || next === 'investor') {
+        setContactRole(next);
+      }
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
+
+  function navigateTo(view: PageView) {
+    setCurrentView(view);
+    if (view === 'demand' || view === 'investor') {
+      setContactRole(view);
+    }
+    const targetHash = viewToHash(view);
+    if (window.location.hash !== targetHash) {
+      window.location.hash = targetHash;
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function jumpToContact(role: ContactRole, intent?: string, scaleOrStage?: string) {
+    setContactRole(role);
+    prefillSeq.current += 1;
+    setPrefillRequest({
+      id: prefillSeq.current,
+      role,
+      intent,
+      scaleOrStage,
+    });
+
+    if (currentView === 'overview') {
+      const targetView: PageView = role === 'investor' ? 'investor' : 'demand';
+      setCurrentView(targetView);
+      window.location.hash = viewToHash(targetView);
+      setTimeout(() => {
+        document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' });
+      }, 60);
+    } else {
+      document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }
+
+  function handleQuickContact() {
+    if (currentView === 'overview') {
+      document.getElementById('choose-role')?.scrollIntoView({ behavior: 'smooth' });
+      return;
+    }
+    jumpToContact(currentView === 'investor' ? 'investor' : 'demand');
+  }
+
+  return (
+    <div className="flex min-h-screen flex-col bg-[#161618] text-[#ececee]">
+      <Navbar
+        currentView={currentView}
+        onNavigate={navigateTo}
+        onQuickContact={handleQuickContact}
+      />
+
+      <main className="flex-1">
+        {currentView === 'overview' && <OverviewPage onNavigate={navigateTo} />}
+
+        {currentView === 'demand' && (
+          <DemandPage
+            onNavigate={navigateTo}
+            onRequestPilot={(intent, scale) => jumpToContact('demand', intent, scale)}
+            contactRole={contactRole}
+            onContactRoleChange={setContactRole}
+            prefillRequest={prefillRequest}
+          />
+        )}
+
+        {currentView === 'investor' && (
+          <InvestorPage
+            onNavigate={navigateTo}
+            onRequestMeeting={(role, intent) => jumpToContact(role, intent)}
+            contactRole={contactRole}
+            onContactRoleChange={setContactRole}
+            prefillRequest={prefillRequest}
+          />
+        )}
+      </main>
+
+      <Footer onNavigate={navigateTo} />
+    </div>
+  );
+}
+
+export default App;

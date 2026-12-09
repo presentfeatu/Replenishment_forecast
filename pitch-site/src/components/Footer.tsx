@@ -1,0 +1,46 @@
+import type { PageView } from '../types/audience';
+import { SITE_CONFIG } from '../config/siteConfig';
+
+interface FooterProps {
+  onNavigate: (view: PageView) => void;
+}
+
+export function Footer({ onNavigate }: FooterProps) {
+  return (
+    <footer className="border-t border-[#29292e] bg-[#161618] py-10">
+      <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 px-4 text-xs text-[#82828b] sm:flex-row sm:items-center sm:px-6">
+        <div>
+          <p className="font-mono font-semibold text-[#ececee]">
+            fresh<span className="text-[#ceff00]">cast</span>.ai · {SITE_CONFIG.brand.zhName}
+          </p>
+          <p className="mt-1">
+            {SITE_CONFIG.brand.tagline} · {SITE_CONFIG.brand.teamName}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-4 font-mono">
+          <button
+            type="button"
+            onClick={() => onNavigate('overview')}
+            className="hover:text-[#ceff00]"
+          >
+            项目总览
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('demand')}
+            className="hover:text-[#ceff00]"
+          >
+            需求方视角
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('investor')}
+            className="hover:text-[#ceff00]"
+          >
+            投资人视角
+          </button>
+        </div>
+      </div>
+    </footer>
+  );
+}

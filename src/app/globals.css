@@ -1,0 +1,120 @@
+@import "tailwindcss";
+
+:root {
+  /* Apple Design System Tokens (from DESIGN.md) */
+  --color-primary: #0066cc;
+  --color-primary-focus: #0071e3;
+  --color-primary-on-dark: #2997ff;
+  --color-ink: #1d1d1f;
+  --color-body-on-dark: #ffffff;
+  --color-body-muted: #cccccc;
+  --color-ink-muted-80: #333333;
+  --color-ink-muted-48: #7a7a7a;
+  --color-divider-soft: #f0f0f0;
+  --color-hairline: #e0e0e0;
+  --color-canvas: #ffffff;
+  --color-canvas-parchment: #f5f5f7;
+  --color-surface-pearl: #fafafc;
+  --color-surface-tile-1: #272729;
+  --color-surface-tile-2: #2a2a2c;
+  --color-surface-tile-3: #252527;
+  --color-surface-black: #000000;
+  --color-surface-chip-translucent: rgba(210, 210, 215, 0.64);
+}
+
+@layer base {
+  body {
+    font-family: "SF Pro Text", -apple-system, BlinkMacSystemFont, "PingFang SC",
+      "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+    background-color: var(--color-canvas-parchment);
+    color: var(--color-ink);
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.47;
+    letter-spacing: -0.015em;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3 {
+    font-family: "SF Pro Display", -apple-system, BlinkMacSystemFont, "PingFang SC",
+      system-ui, sans-serif;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid var(--color-primary-focus);
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Apple 经典磨砂玻璃（Sub-nav 与 Floating Sticky Bar） */
+.apple-frosted {
+  background-color: rgba(245, 245, 247, 0.82);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+}
+
+/* Apple 主胶囊按钮 */
+.apple-btn-primary {
+  background-color: var(--color-primary);
+  color: #ffffff;
+  border-radius: 9999px;
+  font-weight: 400;
+  transition: transform 120ms ease, opacity 120ms ease;
+}
+.apple-btn-primary:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+/* Apple 次要幽灵胶囊按钮 */
+.apple-btn-secondary {
+  background-color: transparent;
+  color: var(--color-primary);
+  border: 1px solid var(--color-primary);
+  border-radius: 9999px;
+  font-weight: 400;
+  transition: transform 120ms ease, background-color 120ms ease;
+}
+.apple-btn-secondary:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+/* Apple 珍珠白工具胶囊 */
+.apple-btn-pearl {
+  background-color: var(--color-surface-pearl);
+  color: var(--color-ink-muted-80);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 11px;
+  font-weight: 400;
+  transition: transform 120ms ease, background-color 120ms ease;
+}
+.apple-btn-pearl:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+/* Apple 暗色工具按钮 */
+.apple-btn-dark {
+  background-color: var(--color-ink);
+  color: #ffffff;
+  border-radius: 8px;
+  font-weight: 400;
+  transition: transform 120ms ease;
+}
+.apple-btn-dark:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+/* Apple 商店实用卡片（纯白、18px 圆角、1px 细线、无阴影） */
+.apple-card {
+  background-color: var(--color-canvas);
+  border: 1px solid var(--color-hairline);
+  border-radius: 18px;
+}
