@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { Copy, Check, Mail, Send, Building2, Briefcase, Sparkles } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Copy, Check, ChevronDown, Mail, Send, Building2, Briefcase, Sparkles } from 'lucide-react';
 import { SITE_CONFIG } from '../config/siteConfig';
 import { buildMailtoUrl, formatLeadSummary, type LeadFormPayload } from '../lib/leadFormatter';
 import {
@@ -58,6 +58,26 @@ export function ContactSection({
   const [organization, setOrganization] = useState('');
   const [scaleOrStage, setScaleOrStage] = useState<string>(DEFAULT_SCALE_BY_ROLE[activeRole]);
   const [posSystem, setPosSystem] = useState('美团闪电仓 / 牵牛花');
+  const [posMenuOpen, setPosMenuOpen] = useState(false);
+  const posMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!posMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (posMenuRef.current && !posMenuRef.current.contains(e.target as Node)) {
+        setPosMenuOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPosMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [posMenuOpen]);
   const [intent, setIntent] = useState<string>(
     activeRole === 'demand' ? DEMAND_INTENTS[0] : INVESTOR_INTENTS[0],
   );
@@ -254,21 +274,60 @@ export function ContactSection({
                 </div>
 
                 {activeRole === 'demand' ? (
-                  <div>
+                  <div ref={posMenuRef} className="relative">
                     <label htmlFor="lead-pos" className="block font-mono text-xs text-[#a0a0a8]">
                       当前 POS / 订单系统
                     </label>
-                    <select
+                    <button
                       id="lead-pos"
-                      value={posSystem}
-                      onChange={(e) => setPosSystem(e.target.value)}
-                      className={inputClass}
+                      type="button"
+                      onClick={() => setPosMenuOpen((v) => !v)}
+                      className={`mt-1.5 flex w-full items-center justify-between gap-2 rounded-[8px] border bg-[#161618] px-3.5 py-2.5 text-left text-sm text-[#ececee] transition ${
+                        posMenuOpen ? 'border-[#ceff00]' : 'border-[#29292e] hover:border-[#383840]'
+                      }`}
                     >
-                      <option value="美团闪电仓 / 牵牛花">美团闪电仓 / 牵牛花</option>
-                      <option value="银豹 POS">银豹 POS</option>
-                      <option value="科脉 / 思迅 / 海鼎">科脉 / 思迅 / 海鼎</option>
-                      <option value="自研或其他 POS">自研或其他 POS</option>
-                    </select>
+                      <span className="truncate">{posSystem}</span>
+                      <ChevronDown
+                        className={`h-4 w-4 shrink-0 text-[#82828b] transition-transform duration-150 ${
+                          posMenuOpen ? 'rotate-180 text-[#ceff00]' : ''
+                        }`}
+                      />
+                    </button>
+                    {posMenuOpen && (
+                      <div className="absolute right-0 left-0 z-30 mt-1.5 overflow-hidden rounded-[10px] border border-[#383840] bg-[#1d1d20] p-1">
+                        {[
+                          { value: '美团闪电仓 / 牵牛花', tag: '闪电仓主流' },
+                          { value: '银豹 POS', tag: '便利店主流' },
+                          { value: '科脉 / 思迅 / 海鼎', tag: '区域连锁' },
+                          { value: '自研或其他 POS', tag: '自定义适配' },
+                        ].map((opt) => {
+                          const active = opt.value === posSystem;
+                          return (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              onClick={() => {
+                                setPosSystem(opt.value);
+                                setPosMenuOpen(false);
+                              }}
+                              className={`flex w-full items-center justify-between gap-2 rounded-[7px] px-3 py-2 text-left text-xs transition ${
+                                active
+                                  ? 'bg-[#ceff00]/12 text-[#ececee]'
+                                  : 'text-[#a0a0a8] hover:bg-[#232327] hover:text-[#ececee]'
+                              }`}
+                            >
+                              <span className="flex items-center gap-2">
+                                <span className="font-medium">{opt.value}</span>
+                                <span className="rounded bg-[#161618] px-1.5 py-0.5 font-mono text-[10px] text-[#82828b]">
+                                  {opt.tag}
+                                </span>
+                              </span>
+                              {active && <Check className="h-3.5 w-3.5 shrink-0 text-[#ceff00]" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <div>

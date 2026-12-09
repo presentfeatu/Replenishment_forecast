@@ -10,8 +10,8 @@ export function Footer({ onNavigate }: FooterProps) {
     <footer className="border-t border-[#29292e] bg-[#161618] py-10">
       <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 px-4 text-xs text-[#82828b] sm:flex-row sm:items-center sm:px-6">
         <div>
-          <p className="font-mono font-semibold text-[#ececee]">
-            fresh<span className="text-[#ceff00]">cast</span>.ai · {SITE_CONFIG.brand.zhName}
+          <p className="font-mono font-bold text-[#ececee]">
+            Fresh<span className="text-[#ceff00]">Cast</span> · {SITE_CONFIG.brand.zhName}
           </p>
           <p className="mt-1">
             {SITE_CONFIG.brand.tagline}
