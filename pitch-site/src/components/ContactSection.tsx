@@ -495,9 +495,6 @@ export function ContactSection({
                   </button>
                 </div>
               </div>
-              <p className="mt-3 font-mono text-[11px] text-[#82828b]">
-                CONFIG: 所有联系方式、定价与融资文案均集中在 <code>src/config/siteConfig.ts</code>
-              </p>
             </div>
           </div>
         </div>
