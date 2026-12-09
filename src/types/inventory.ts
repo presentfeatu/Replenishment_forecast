@@ -33,8 +33,39 @@ export interface CopilotProposal {
   warningMessage?: string;
 }
 
+export type PlatformPresetKey =
+  | "qianniuhua"
+  | "pospal"
+  | "meituan_shangou"
+  | "custom";
+
+export interface CustomColumnMapping {
+  preset: PlatformPresetKey;
+  dataKind: "catalog_stock" | "sales";
+  mapping: Record<string, string>;
+  updatedAt: string;
+}
+
+export interface WarehouseMeta {
+  id: string;
+  name: string;
+  cityKey: string;
+  platformPreset: PlatformPresetKey;
+  skuCount: number;
+  updatedAt: string;
+}
+
+export interface TenantMeta {
+  tenantId: string;
+  warehouses: WarehouseMeta[];
+  webhookUrl: string;
+  customMappings: Record<string, CustomColumnMapping>;
+  updatedAt: string;
+}
+
 export interface SkuItem {
   skuCode: string;
+  barcode?: string; // 69 商品条码（用于采购单回导与销售流水匹配回退）
   name: string;
   category: string;
   officialAbcHint: string;
@@ -83,6 +114,7 @@ export type RiskLevel =
 
 export interface ReplenishmentResult {
   skuCode: string;
+  barcode?: string;
   name: string;
   category: string;
   abcClass: AbcClass;
@@ -133,6 +165,7 @@ export interface ReplenishmentResult {
 
 export interface PurchaseOrderLine {
   skuCode: string;
+  barcode?: string;
   name: string;
   casePack: number;
   cases: number;
