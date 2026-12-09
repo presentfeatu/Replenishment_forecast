@@ -1921,77 +1921,8 @@ export function ReplenishWorkbench() {
               }}
             />
 
-            {/* 4 张 KPI 概览卡 */}
-            <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-              <button
-                onClick={() => {
-                  setActiveTab("workbench");
-                  setFilter("stockout");
-                }}
-                className="apple-card p-4 text-left transition hover:border-[#383840] active:scale-[0.99]"
-              >
-                <div className="text-[12px] text-[#82828b]">3 天内断货高危红警</div>
-                <div className="mt-1.5 font-mono text-[28px] leading-[1.1] font-semibold tracking-[-0.3px] text-[#ececee] tabular-nums">
-                  {summary.stockoutCriticalCount}
-                  <span className="ml-1 text-[12px] font-normal text-[#82828b]">SKU</span>
-                </div>
-                <div className="mt-1.5 text-[11px] text-[#ceff00]">筛选高危商品 ›</div>
-              </button>
-
-              <button
-                onClick={() => {
-                  setActiveTab("workbench");
-                  setFilter("order");
-                }}
-                className="apple-card p-4 text-left transition hover:border-[#383840] active:scale-[0.99]"
-              >
-                <div className="text-[12px] text-[#82828b]">今日建议订货（箱规取整）</div>
-                <div className="mt-1.5 font-mono text-[28px] leading-[1.1] font-semibold tracking-[-0.3px] text-[#ececee] tabular-nums">
-                  {summary.totalCases}
-                  <span className="ml-1 text-[12px] font-normal text-[#82828b]">
-                    箱 / {summary.totalUnits} 件
-                  </span>
-                </div>
-                <div className="mt-1.5 font-mono text-[11px] text-[#82828b] tabular-nums">
-                  成本 ¥{summary.totalOrderCost} · 毛利 ¥{summary.totalEstimatedProfit}
-                </div>
-              </button>
-
-              <button
-                onClick={() => {
-                  setActiveTab("workbench");
-                  setFilter("blocked");
-                }}
-                className="apple-card p-4 text-left transition hover:border-[#383840] active:scale-[0.99]"
-              >
-                <div className="text-[12px] text-[#82828b]">在途拦截 · 防重复下单</div>
-                <div className="mt-1.5 font-mono text-[28px] leading-[1.1] font-semibold tracking-[-0.3px] text-[#ceff00] tabular-nums">
-                  {summary.inTransitBlockedCount}
-                  <span className="ml-1 text-[12px] font-normal text-[#82828b]">项拦截</span>
-                </div>
-                <div className="mt-1.5 font-mono text-[11px] text-[#d4d4d8] tabular-nums">
-                  避免重复压仓 ¥{summary.inTransitSavedCost}
-                </div>
-              </button>
-
-              <button
-                onClick={() => {
-                  setActiveTab("workbench");
-                  setFilter("expiry");
-                }}
-                className="apple-card p-4 text-left transition hover:border-[#383840] active:scale-[0.99]"
-              >
-                <div className="text-[12px] text-[#82828b]">临期 / 积压预警</div>
-                <div className="mt-1.5 font-mono text-[28px] leading-[1.1] font-semibold tracking-[-0.3px] text-[#ececee] tabular-nums">
-                  {summary.expiryRiskCount}
-                  <span className="ml-1 text-[12px] font-normal text-[#82828b]">项出清</span>
-                </div>
-                <div className="mt-1.5 text-[11px] text-[#ceff00]">查看出清方案 ›</div>
-              </button>
-            </div>
-
             {/* 可折叠高级调参：情景、备货周期与突发场景副驾驶 */}
-            <div className="border-t border-[#29292e] pt-3">
+            <div className="border-y border-[#29292e] py-3">
               <button
                 type="button"
                 onClick={() => setShowAdvancedControls((v) => !v)}
@@ -2076,6 +2007,75 @@ export function ReplenishWorkbench() {
                   />
                 </div>
               )}
+            </div>
+
+            {/* 4 张 KPI 概览卡 */}
+            <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+              <button
+                onClick={() => {
+                  setActiveTab("workbench");
+                  setFilter("stockout");
+                }}
+                className="apple-card p-4 text-left transition hover:border-[#383840] active:scale-[0.99]"
+              >
+                <div className="text-[12px] text-[#82828b]">3 天内断货高危红警</div>
+                <div className="mt-1.5 font-mono text-[28px] leading-[1.1] font-semibold tracking-[-0.3px] text-[#ececee] tabular-nums">
+                  {summary.stockoutCriticalCount}
+                  <span className="ml-1 text-[12px] font-normal text-[#82828b]">SKU</span>
+                </div>
+                <div className="mt-1.5 text-[11px] text-[#ceff00]">筛选高危商品 ›</div>
+              </button>
+
+              <button
+                onClick={() => {
+                  setActiveTab("workbench");
+                  setFilter("order");
+                }}
+                className="apple-card p-4 text-left transition hover:border-[#383840] active:scale-[0.99]"
+              >
+                <div className="text-[12px] text-[#82828b]">今日建议订货（箱规取整）</div>
+                <div className="mt-1.5 font-mono text-[28px] leading-[1.1] font-semibold tracking-[-0.3px] text-[#ececee] tabular-nums">
+                  {summary.totalCases}
+                  <span className="ml-1 text-[12px] font-normal text-[#82828b]">
+                    箱 / {summary.totalUnits} 件
+                  </span>
+                </div>
+                <div className="mt-1.5 font-mono text-[11px] text-[#82828b] tabular-nums">
+                  成本 ¥{summary.totalOrderCost} · 毛利 ¥{summary.totalEstimatedProfit}
+                </div>
+              </button>
+
+              <button
+                onClick={() => {
+                  setActiveTab("workbench");
+                  setFilter("blocked");
+                }}
+                className="apple-card p-4 text-left transition hover:border-[#383840] active:scale-[0.99]"
+              >
+                <div className="text-[12px] text-[#82828b]">在途拦截 · 防重复下单</div>
+                <div className="mt-1.5 font-mono text-[28px] leading-[1.1] font-semibold tracking-[-0.3px] text-[#ceff00] tabular-nums">
+                  {summary.inTransitBlockedCount}
+                  <span className="ml-1 text-[12px] font-normal text-[#82828b]">项拦截</span>
+                </div>
+                <div className="mt-1.5 font-mono text-[11px] text-[#d4d4d8] tabular-nums">
+                  避免重复压仓 ¥{summary.inTransitSavedCost}
+                </div>
+              </button>
+
+              <button
+                onClick={() => {
+                  setActiveTab("workbench");
+                  setFilter("expiry");
+                }}
+                className="apple-card p-4 text-left transition hover:border-[#383840] active:scale-[0.99]"
+              >
+                <div className="text-[12px] text-[#82828b]">临期 / 积压预警</div>
+                <div className="mt-1.5 font-mono text-[28px] leading-[1.1] font-semibold tracking-[-0.3px] text-[#ececee] tabular-nums">
+                  {summary.expiryRiskCount}
+                  <span className="ml-1 text-[12px] font-normal text-[#82828b]">项出清</span>
+                </div>
+                <div className="mt-1.5 text-[11px] text-[#ceff00]">查看出清方案 ›</div>
+              </button>
             </div>
           </div>
         </section>
