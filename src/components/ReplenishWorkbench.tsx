@@ -1380,11 +1380,11 @@ export function ReplenishWorkbench() {
       <div>
         {/* 顶部品牌栏 */}
         <div
-          className={`flex h-[56px] items-center border-b border-[#29292e] px-4 ${
+          className={`flex min-h-[56px] items-center gap-2 border-b border-[#29292e] px-4 py-2 ${
             collapsed ? "justify-center" : "justify-between"
           }`}
         >
-          <div className="flex items-center gap-2.5 overflow-hidden">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
             <span className="grid h-5 w-5 shrink-0 grid-cols-2 gap-[2.5px] p-[1px]">
               <span className="rounded-[1px] bg-[#ececee]" />
               <span className="rounded-[1px] bg-[#ceff00]" />
@@ -1397,7 +1397,7 @@ export function ReplenishWorkbench() {
                   Fresh<span className="text-[#ceff00]">Cast</span>
                 </div>
                 {editingCompanyName ? (
-                  <div className="mt-0.5 flex items-center gap-1">
+                  <div className="mt-1 flex min-w-0 items-center gap-1">
                     <input
                       type="text"
                       autoFocus
@@ -1408,12 +1408,12 @@ export function ReplenishWorkbench() {
                         if (e.key === "Enter") void handleSaveCompanyName();
                         if (e.key === "Escape") setEditingCompanyName(false);
                       }}
-                      className="gd-input h-5 w-full px-1.5 text-[11px]"
+                      className="gd-input h-6 min-w-0 flex-1 px-2 text-[11px] focus-visible:outline-none"
                     />
                     <button
                       type="button"
                       onClick={() => void handleSaveCompanyName()}
-                      className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-[#ceff00] text-[#161618]"
+                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] bg-[#ceff00] text-[#161618]"
                       title="保存名称"
                     >
                       <Check className="h-3 w-3" />
