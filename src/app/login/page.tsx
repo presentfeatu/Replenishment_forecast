@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   ArrowRight,
+  Check,
   CheckCircle2,
+  ChevronDown,
   Eye,
   EyeOff,
   KeyRound,
@@ -17,10 +19,10 @@ import {
 type LoginTab = "key" | "apply";
 
 const PLATFORM_OPTIONS = [
-  { value: "qianniuhua", label: "美团牵牛花（闪电仓主流）" },
-  { value: "pospal", label: "银豹收银 PosPal（便利店主流）" },
-  { value: "meituan_shangou", label: "美团闪购商家后台" },
-  { value: "other", label: "其他 ERP / 自建表格" },
+  { value: "qianniuhua", label: "美团牵牛花", tag: "闪电仓主流" },
+  { value: "pospal", label: "银豹 PosPal", tag: "便利店主流" },
+  { value: "meituan_shangou", label: "美团闪购", tag: "商家后台" },
+  { value: "other", label: "其他 ERP", tag: "自定义表格" },
 ];
 
 export default function LoginPage() {
@@ -38,6 +40,7 @@ export default function LoginPage() {
   const [companyName, setCompanyName] = useState("");
   const [storeCount, setStoreCount] = useState(3);
   const [platform, setPlatform] = useState("qianniuhua");
+  const [platformMenuOpen, setPlatformMenuOpen] = useState(false);
   const [note, setNote] = useState("");
   const [applySubmitting, setApplySubmitting] = useState(false);
   const [applyError, setApplyError] = useState<string | null>(null);
@@ -119,11 +122,19 @@ export default function LoginPage() {
       <header className="gd-header sticky top-0 z-30 h-14 w-full">
         <div className="mx-auto flex h-full max-w-6xl items-center justify-between px-6">
           <div className="flex items-center gap-3">
-            <span className="font-mono text-sm font-semibold tracking-tight text-[#ececee]">
-              fresh<span className="text-[#ceff00]">cast</span>
-            </span>
-            <span className="h-3.5 w-px bg-[#29292e]" />
-            <span className="text-xs text-[#a0a0a8]">
+            <div className="inline-flex items-center gap-2.5 rounded-[8px] border border-[#29292e] bg-[#1d1d20] px-2.5 py-1.5">
+              <span className="grid h-4 w-4 grid-cols-2 gap-[2px] rounded-[3px] bg-[#161618] p-[2.5px] ring-1 ring-[#29292e]">
+                <span className="rounded-[1px] bg-[#ececee]" />
+                <span className="rounded-[1px] bg-[#ceff00]" />
+                <span className="rounded-[1px] bg-[#4d4d55]" />
+                <span className="rounded-[1px] bg-[#ececee]" />
+              </span>
+              <span className="font-mono text-[13px] font-bold tracking-[0.14em] uppercase text-[#ececee]">
+                fresh<span className="text-[#ceff00]">cast</span>
+              </span>
+            </div>
+            <span className="hidden h-3.5 w-px bg-[#29292e] sm:inline-block" />
+            <span className="hidden text-xs text-[#a0a0a8] sm:inline-block">
               鲜算补货 · 即时零售智能补货系统
             </span>
           </div>
@@ -385,8 +396,8 @@ export default function LoginPage() {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
+                    <div className="grid grid-cols-12 gap-3">
+                      <div className="col-span-4">
                         <label className="mb-1 block text-xs font-medium text-[#a0a0a8]">
                           仓/店数量
                         </label>
@@ -399,21 +410,73 @@ export default function LoginPage() {
                           className="gd-input h-10 w-full px-3 font-mono text-sm tabular-nums"
                         />
                       </div>
-                      <div>
+                      <div className="relative col-span-8">
                         <label className="mb-1 block text-xs font-medium text-[#a0a0a8]">
                           主力系统
                         </label>
-                        <select
-                          value={platform}
-                          onChange={(e) => setPlatform(e.target.value)}
-                          className="gd-input h-10 w-full px-2.5 text-xs"
-                        >
-                          {PLATFORM_OPTIONS.map((opt) => (
-                            <option key={opt.value} value={opt.value}>
-                              {opt.label}
-                            </option>
-                          ))}
-                        </select>
+                        {(() => {
+                          const selected =
+                            PLATFORM_OPTIONS.find((o) => o.value === platform) ||
+                            PLATFORM_OPTIONS[0];
+                          return (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => setPlatformMenuOpen((v) => !v)}
+                                className={`gd-input flex h-10 w-full items-center justify-between gap-2 px-3 text-left text-xs transition ${
+                                  platformMenuOpen ? "border-[#ceff00]" : ""
+                                }`}
+                              >
+                                <span className="flex min-w-0 items-center gap-2 truncate">
+                                  <span className="truncate font-medium text-[#ececee]">
+                                    {selected.label}
+                                  </span>
+                                  <span className="shrink-0 rounded bg-[#232327] px-1.5 py-0.5 font-mono text-[10px] text-[#82828b]">
+                                    {selected.tag}
+                                  </span>
+                                </span>
+                                <ChevronDown
+                                  className={`h-3.5 w-3.5 shrink-0 text-[#82828b] transition-transform duration-150 ${
+                                    platformMenuOpen ? "rotate-180 text-[#ceff00]" : ""
+                                  }`}
+                                />
+                              </button>
+
+                              {platformMenuOpen && (
+                                <div className="absolute right-0 left-0 z-20 mt-1.5 overflow-hidden rounded-[10px] border border-[#383840] bg-[#1d1d20] p-1">
+                                  {PLATFORM_OPTIONS.map((opt) => {
+                                    const active = opt.value === platform;
+                                    return (
+                                      <button
+                                        key={opt.value}
+                                        type="button"
+                                        onClick={() => {
+                                          setPlatform(opt.value);
+                                          setPlatformMenuOpen(false);
+                                        }}
+                                        className={`flex w-full items-center justify-between rounded-[7px] px-2.5 py-2 text-left text-xs transition ${
+                                          active
+                                            ? "bg-[#ceff00]/12 text-[#ececee]"
+                                            : "text-[#a0a0a8] hover:bg-[#232327] hover:text-[#ececee]"
+                                        }`}
+                                      >
+                                        <span className="flex items-center gap-2">
+                                          <span className="font-medium">{opt.label}</span>
+                                          <span className="rounded bg-[#161618] px-1.5 py-0.5 font-mono text-[10px] text-[#82828b]">
+                                            {opt.tag}
+                                          </span>
+                                        </span>
+                                        {active && (
+                                          <Check className="h-3.5 w-3.5 text-[#ceff00]" />
+                                        )}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </>
+                          );
+                        })()}
                       </div>
                     </div>
 

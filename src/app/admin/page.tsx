@@ -325,9 +325,17 @@ export default function AdminPage() {
       <header className="gd-header sticky top-0 z-30 h-14">
         <div className="mx-auto flex h-full max-w-6xl items-center justify-between px-6">
           <div className="flex items-center gap-3">
-            <span className="font-mono text-sm font-semibold text-[#ececee]">
-              fresh<span className="text-[#ceff00]">cast</span>
-            </span>
+            <div className="inline-flex items-center gap-2.5 rounded-[8px] border border-[#29292e] bg-[#1d1d20] px-2.5 py-1.5">
+              <span className="grid h-4 w-4 grid-cols-2 gap-[2px] rounded-[3px] bg-[#161618] p-[2.5px] ring-1 ring-[#29292e]">
+                <span className="rounded-[1px] bg-[#ececee]" />
+                <span className="rounded-[1px] bg-[#ceff00]" />
+                <span className="rounded-[1px] bg-[#4d4d55]" />
+                <span className="rounded-[1px] bg-[#ececee]" />
+              </span>
+              <span className="font-mono text-[13px] font-bold tracking-[0.14em] uppercase text-[#ececee]">
+                fresh<span className="text-[#ceff00]">cast</span>
+              </span>
+            </div>
             <span className="rounded border border-[#ceff00]/40 bg-[#ceff00]/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#ceff00]">
               ADMIN CONSOLE
             </span>
