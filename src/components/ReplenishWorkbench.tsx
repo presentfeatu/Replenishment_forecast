@@ -6,6 +6,12 @@ import { useRouter } from "next/navigation";
 import { createD03InitialState, SCENARIOS } from "@/data/d03Seed";
 import { LlmProtocol } from "@/lib/llmClient";
 import {
+  detectPresetAndMapping,
+  parseWorkbookBuffer,
+  transformCatalogStockRows,
+  transformSalesRows,
+} from "@/lib/excelAdapters";
+import {
   buildPurchaseOrderWorkbook,
   type PoExportFormat,
 } from "@/lib/poExporter";
@@ -140,6 +146,7 @@ export function ReplenishWorkbench() {
   const [switchingWarehouse, setSwitchingWarehouse] = useState<boolean>(false);
   const [deleteTargetWh, setDeleteTargetWh] = useState<WarehouseMeta | null>(null);
   const [deleteConfirmInput, setDeleteConfirmInput] = useState<string>("");
+  const [loadingSamplePreset, setLoadingSamplePreset] = useState<string | null>(null);
   const skipNextServerSaveRef = useRef<boolean>(true);
 
   // 左侧任务栏折叠与移动端抽屉状态
@@ -1174,6 +1181,67 @@ export function ReplenishWorkbench() {
     );
   };
 
+  const handleQuickLoadSample = async (
+    preset: "qianniuhua" | "pospal" | "meituan_shangou"
+  ) => {
+    if (loadingSamplePreset) return;
+    setLoadingSamplePreset(preset);
+    try {
+      const res = await fetch(`/api/samples/${preset}`, { cache: "no-store" });
+      if (!res.ok) throw new Error("获取示例数据包失败");
+      const buf = await res.arrayBuffer();
+      const wb = parseWorkbookBuffer(buf);
+      const batchMap = new Map<
+        string,
+        {
+          warehouseName?: string;
+          skus?: import("@/types/inventory").SkuItem[];
+          sales?: import("@/types/inventory").SalesRecord[];
+        }
+      >();
+      const ensure = (wh: string) => {
+        const key = wh.trim();
+        let b = batchMap.get(key);
+        if (!b) {
+          b = { warehouseName: key || undefined };
+          batchMap.set(key, b);
+        }
+        return b;
+      };
+      const notes: string[] = [];
+      for (const sheetName of wb.sheetNames) {
+        const sheet = wb.sheets[sheetName];
+        if (!sheet || sheet.rows.length === 0) continue;
+        const det = detectPresetAndMapping(sheet.headers, preset);
+        if (det.dataKind === "catalog_stock") {
+          const r = transformCatalogStockRows(sheet.rows, det.mapping);
+          for (const [wh, list] of Object.entries(r.byWarehouse)) {
+            const b = ensure(wh);
+            b.skus = [...(b.skus || []), ...list];
+          }
+        } else {
+          const r = transformSalesRows(sheet.rows, det.mapping);
+          for (const [wh, list] of Object.entries(r.byWarehouse)) {
+            const b = ensure(wh);
+            b.sales = [...(b.sales || []), ...list];
+          }
+          if (r.filteredRefundRows > 0) {
+            notes.push(`自动剔除 ${r.filteredRefundRows} 条退款单`);
+          }
+        }
+      }
+      await handleImportExcelBatches({
+        mode: "upsert",
+        warehouseBatches: Array.from(batchMap.values()),
+        summaryText: notes.join(" · "),
+      });
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "一键载入示例失败", true);
+    } finally {
+      setLoadingSamplePreset(null);
+    }
+  };
+
   const handleExportDraftXlsx = (format: PoExportFormat = poFormat) => {
     const lines = summary.results
       .map((r) => {
@@ -2042,49 +2110,67 @@ export function ReplenishWorkbench() {
                   )}
                 </div>
 
-                {/* 3 套主流平台导出路径 + 仿真表下载 */}
+                {/* 3 套主流平台导出路径 + 一键体验示例 */}
                 <div className="mt-8 grid grid-cols-1 gap-3 border-t border-[#29292e] pt-6 text-left sm:grid-cols-3">
                   {[
                     {
+                      preset: "qianniuhua" as const,
                       title: "美团牵牛花（闪电仓）",
                       path: "后台 → 商品/库存导出 + 销售明细导出",
                       href: "/api/samples/qianniuhua",
-                      dl: "下载牵牛花示例表",
                     },
                     {
+                      preset: "pospal" as const,
                       title: "银豹 PosPal（便利店）",
                       path: "云后台 → 商品资料/库存查询 + 销售单据",
                       href: "/api/samples/pospal",
-                      dl: "下载银豹示例表",
                     },
                     {
+                      preset: "meituan_shangou" as const,
                       title: "美团闪购商家后台",
                       path: "商家中心 → 商品管理 + 订单明细导出",
                       href: "/api/samples/meituan_shangou",
-                      dl: "下载美团闪购示例表",
                     },
-                  ].map((item) => (
-                    <div
-                      key={item.title}
-                      className="flex flex-col justify-between rounded-[10px] border border-[#29292e] bg-[#161618] p-4"
-                    >
-                      <div>
-                        <div className="text-xs font-semibold text-[#ececee]">
-                          {item.title}
+                  ].map((item) => {
+                    const isLoading = loadingSamplePreset === item.preset;
+                    return (
+                      <div
+                        key={item.preset}
+                        className="flex flex-col justify-between rounded-[10px] border border-[#29292e] bg-[#161618] p-4"
+                      >
+                        <div>
+                          <div className="text-xs font-semibold text-[#ececee]">
+                            {item.title}
+                          </div>
+                          <div className="mt-1 text-[11px] leading-relaxed text-[#82828b]">
+                            {item.path}
+                          </div>
                         </div>
-                        <div className="mt-1 text-[11px] leading-relaxed text-[#82828b]">
-                          {item.path}
+                        <div className="mt-4 flex items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            disabled={Boolean(loadingSamplePreset)}
+                            onClick={() => void handleQuickLoadSample(item.preset)}
+                            className="gd-btn-secondary inline-flex h-8 flex-1 items-center justify-center gap-1.5 px-2.5 text-[11px] font-medium text-[#ceff00] hover:border-[#ceff00]/60 disabled:opacity-45"
+                          >
+                            {isLoading ? (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            ) : (
+                              <Sparkles className="h-3 w-3" />
+                            )}
+                            {isLoading ? "载入中…" : "一键体验示例"}
+                          </button>
+                          <a
+                            href={item.href}
+                            title="下载原表查看格式"
+                            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] border border-[#29292e] bg-[#1d1d20] text-[#82828b] transition hover:border-[#383840] hover:text-[#ececee]"
+                          >
+                            <Download className="h-3.5 w-3.5" />
+                          </a>
                         </div>
                       </div>
-                      <a
-                        href={item.href}
-                        className="mt-3 inline-flex items-center gap-1 font-mono text-[11px] text-[#ceff00] hover:underline"
-                      >
-                        <Download className="h-3 w-3" />
-                        {item.dl} (.xlsx)
-                      </a>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             </section>
