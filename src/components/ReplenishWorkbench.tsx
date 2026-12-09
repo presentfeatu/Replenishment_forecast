@@ -1385,13 +1385,16 @@ export function ReplenishWorkbench() {
           }`}
         >
           <div className="flex items-center gap-2.5 overflow-hidden">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[#ceff00] text-[#161618]">
-              <Store className="h-4 w-4" />
-            </div>
+            <span className="grid h-5 w-5 shrink-0 grid-cols-2 gap-[2.5px] p-[1px]">
+              <span className="rounded-[1px] bg-[#ececee]" />
+              <span className="rounded-[1px] bg-[#ceff00]" />
+              <span className="rounded-[1px] bg-[#4d4d55]" />
+              <span className="rounded-[1px] bg-[#ececee]" />
+            </span>
             {!collapsed && (
               <div className="min-w-0 flex-1">
-                <div className="truncate font-mono text-[14px] font-semibold tracking-tight text-[#ececee]">
-                  fresh<span className="text-[#ceff00]">cast</span>
+                <div className="truncate font-mono text-[15px] font-bold tracking-tight text-[#ececee]">
+                  Fresh<span className="text-[#ceff00]">Cast</span>
                 </div>
                 {editingCompanyName ? (
                   <div className="mt-0.5 flex items-center gap-1">
