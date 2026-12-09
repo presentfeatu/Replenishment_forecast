@@ -434,7 +434,7 @@ export function ContactSection({
 
             <div className="rounded-[12px] border border-[#29292e] bg-[#1d1d20] p-6">
               <h3 className="text-sm font-semibold text-[#ececee]">
-                项目组直联方式 · {SITE_CONFIG.brand.teamName}
+                商务与技术直联方式 · FreshCast
               </h3>
               <p className="mt-1 font-mono text-xs text-[#82828b]">{SITE_CONFIG.contact.city}</p>
 

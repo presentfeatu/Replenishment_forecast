@@ -7,16 +7,16 @@ export const SITE_CONFIG = {
     zhName: '鲜算补货',
     enName: 'FreshCast',
     tagline: '区域连锁与闪电仓的平权版 AI 副店长',
-    subTagline: 'OPC HACKATHON 2026 · M1-03 // COMMERCIAL PLAN',
-    teamName: '忘付账单队 · 鲜算补货项目组',
+    subTagline: 'OPC HACKATHON 2026 · M1-03 // COMMERCIAL PLAN · 最佳商业潜力奖',
+    teamName: 'FreshCast 鲜算补货',
     domainHint: 'freshcast.ai / freshcast.cn',
   },
 
   /** 联系方式与可选表单中转端点（请上线前替换为真实信息） */
   contact: {
-    wechatId: 'FreshCast_Founder', // TODO: 替换为你的真实微信号
-    email: 'founder@freshcast.cn', // TODO: 替换为你的真实邮箱
-    phoneDisplay: '138-0000-0000（预约后提供直联）',
+    wechatId: 'Reason20230106', // TODO: 替换为你的真实微信号
+    email: 'wangziyang192@gmail.com', // TODO: 替换为你的真实邮箱
+    phoneDisplay: '13514518630（预约后提供直联）',
     city: '海南（海口/三亚样本试点）· 全国可远程接入',
     /**
      * 可选：支持 CORS 的第三方表单接收端点（如 Formspree / Cloudflare Worker / 自建中转 API）。

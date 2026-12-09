@@ -14,7 +14,7 @@ export function Footer({ onNavigate }: FooterProps) {
             fresh<span className="text-[#ceff00]">cast</span>.ai · {SITE_CONFIG.brand.zhName}
           </p>
           <p className="mt-1">
-            {SITE_CONFIG.brand.tagline} · {SITE_CONFIG.brand.teamName}
+            {SITE_CONFIG.brand.tagline}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-4 font-mono">
