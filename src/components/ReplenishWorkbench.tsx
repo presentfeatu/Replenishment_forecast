@@ -89,8 +89,8 @@ const TAB_META: Record<TabKey, { title: string; subtitle: string }> = {
     subtitle: "银豹进销存公式 · 100% 销售流水实时聚合",
   },
   agents: {
-    title: "DeepSeek 多 Agent 诊断",
-    subtitle: "断货归因 · 临期动态出清 · 企微晨报播报",
+    title: "AI 智能店助",
+    subtitle: "3 位数字员工值班 · 断货巡检 · 临期促销 · 群晨报播报",
   },
   analytics: {
     title: "动销图表与流水台账",
@@ -1267,13 +1267,13 @@ export function ReplenishWorkbench() {
     },
     {
       key: "agents",
-      label: "多 Agent 诊断",
+      label: "AI 智能店助",
       icon: Bot,
       badge: workflow
         ? workflow.mode === "deepseek_live"
-          ? "Live"
+          ? "已巡检"
           : "就绪"
-        : undefined,
+        : "3 员工",
     },
     {
       key: "analytics",
@@ -1550,7 +1550,7 @@ export function ReplenishWorkbench() {
         <button
           onClick={handleRunAgents}
           disabled={runningAgents}
-          title={collapsed ? "运行多 Agent 诊断" : undefined}
+          title={collapsed ? "让 AI 店助巡检全仓" : undefined}
           className={`apple-btn-primary flex w-full items-center justify-center gap-1.5 py-2.5 text-[13px] disabled:opacity-50 ${
             collapsed ? "px-0" : "px-4"
           }`}
@@ -1560,7 +1560,7 @@ export function ReplenishWorkbench() {
           ) : (
             <Sparkles className="h-4 w-4" />
           )}
-          {!collapsed && <span>{runningAgents ? "多 Agent 推理中…" : "运行多 Agent 诊断"}</span>}
+          {!collapsed && <span>{runningAgents ? "AI 店助巡检中…" : "让 AI 店助巡检全仓"}</span>}
         </button>
         {!collapsed && (
           <div className="mt-2.5 text-center">

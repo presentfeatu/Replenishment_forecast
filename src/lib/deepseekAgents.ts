@@ -210,8 +210,8 @@ function buildDeterministicFallback(
   const steps: AgentStepOutput[] = [
     {
       stepId: "agent-1",
-      agentName: "Agent 1 · 断货与报损归因专家",
-      role: "基于 AI 真实气象预测口径核查断货、在途防重与报损",
+      agentName: "盘点巡检员 · 小算",
+      role: "盯紧断货红警、拦截在途重复下单与报损复盘",
       status: "fallback",
       durationMs: 18,
       summary: executiveSummary,
@@ -223,8 +223,8 @@ function buildDeterministicFallback(
     },
     {
       stepId: "agent-2",
-      agentName: "Agent 2 · 临期出清与促销策略师",
-      role: "结合 AI 预测动销识别临期风险并生成促销套餐",
+      agentName: "临期促销员 · 小清",
+      role: "扫描快过期商品，制定分时段打折与组合套餐",
       status: "fallback",
       durationMs: 12,
       summary: `扫描全店保质期批次，识别 ${clearanceActions.length} 个需重点去化商品并生成动态出清方案。`,
@@ -234,8 +234,8 @@ function buildDeterministicFallback(
     },
     {
       stepId: "agent-3",
-      agentName: "Agent 3 · 企微/飞书晨报播报员",
-      role: "以 AI 预测主口径输出每日 08:00 晨报推送卡片",
+      agentName: "晨报秘书 · 小播",
+      role: "整理今日订货与风控清单，一键发到企微/飞书群",
       status: "fallback",
       durationMs: 9,
       summary: `已按 AI 真实气象预测口径生成晨报卡片（共 ${effective.totalCases} 箱 / ¥${effective.totalOrderCost}），支持定时或一键推送飞书/企微。`,
@@ -439,8 +439,8 @@ export async function runDeepSeekMultiAgentWorkflow(
     const steps: AgentStepOutput[] = [
       {
         stepId: "agent-1",
-        agentName: "Agent 1 · 断货与报损归因专家",
-        role: "以 AI 真实气象预测为主口径核查断货、在途防重与报损",
+        agentName: "盘点巡检员 · 小算",
+        role: "盯紧断货红警、拦截在途重复下单与报损复盘",
         status: "completed",
         durationMs: d1,
         summary: agent1Data.executiveSummary,
@@ -448,8 +448,8 @@ export async function runDeepSeekMultiAgentWorkflow(
       },
       {
         stepId: "agent-2",
-        agentName: "Agent 2 · 临期出清与促销策略师",
-        role: "结合今日气象与 AI 动销生成梯度折扣与组合套餐",
+        agentName: "临期促销员 · 小清",
+        role: "扫描快过期商品，制定分时段打折与组合套餐",
         status: "completed",
         durationMs: d2,
         summary: agent2Data.summary,
@@ -457,8 +457,8 @@ export async function runDeepSeekMultiAgentWorkflow(
       },
       {
         stepId: "agent-3",
-        agentName: "Agent 3 · 企微/飞书晨报播报员",
-        role: "按 AI 预测口径汇总订货与风控，输出每日 08:00 晨报",
+        agentName: "晨报秘书 · 小播",
+        role: "整理今日订货与风控清单，一键发到企微/飞书群",
         status: "completed",
         durationMs: d3,
         summary: agent3Data.summary,
