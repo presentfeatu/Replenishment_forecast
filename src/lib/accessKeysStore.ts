@@ -1,0 +1,268 @@
+import crypto from "crypto";
+import fs from "fs";
+import path from "path";
+import type { NextRequest } from "next/server";
+import { AUTH_COOKIE_NAME, type SessionPayload, verifySessionToken } from "./auth.ts";
+
+export interface AccessKeyRecord {
+  keyId: string;
+  tenantId: string;
+  companyName: string;
+  email: string;
+  platform: string;
+  storeCount: number;
+  keyHash: string;
+  keyPreview: string;
+  status: "active" | "revoked";
+  expiresAt: string | null;
+  createdAt: string;
+  lastLoginAt: string | null;
+}
+
+export interface TrialRequestRecord {
+  requestId: string;
+  email: string;
+  companyName: string;
+  storeCount: number;
+  platform: string;
+  note: string;
+  status: "pending" | "approved" | "rejected";
+  createdAt: string;
+  handledAt: string | null;
+  issuedKeyId: string | null;
+}
+
+export function getDataDir(): string {
+  return process.env.DATA_DIR?.trim() || path.join(process.cwd(), ".data");
+}
+
+function getAccessKeysFile(): string {
+  return path.join(getDataDir(), "access-keys.json");
+}
+
+function getTrialRequestsFile(): string {
+  return path.join(getDataDir(), "trial-requests.json");
+}
+
+export function atomicWriteJson(filePath: string, data: unknown): void {
+  const dir = path.dirname(filePath);
+  fs.mkdirSync(dir, { recursive: true });
+  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+  fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), {
+    encoding: "utf-8",
+    mode: 0o600,
+  });
+  fs.renameSync(tmpPath, filePath);
+}
+
+function readJsonArray<T>(filePath: string): T[] {
+  try {
+    if (!fs.existsSync(filePath)) return [];
+    const raw = fs.readFileSync(filePath, "utf-8");
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as T[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function hashAccessKey(plaintextKey: string): string {
+  return crypto
+    .createHash("sha256")
+    .update(`xs-access-key::${plaintextKey.trim()}`)
+    .digest("hex");
+}
+
+function generatePlaintextKey(): string {
+  const seg1 = crypto.randomBytes(2).toString("hex").toUpperCase();
+  const seg2 = crypto.randomBytes(2).toString("hex").toUpperCase();
+  const seg3 = crypto.randomBytes(2).toString("hex").toUpperCase();
+  return `XS-${seg1}-${seg2}-${seg3}`;
+}
+
+function maskKeyPreview(key: string): string {
+  if (key.length <= 8) return `${key.slice(0, 3)}****`;
+  return `${key.slice(0, 7)}****${key.slice(-4)}`;
+}
+
+export function listAccessKeys(): AccessKeyRecord[] {
+  return readJsonArray<AccessKeyRecord>(getAccessKeysFile()).sort((a, b) =>
+    b.createdAt.localeCompare(a.createdAt)
+  );
+}
+
+export function createAccessKey(input: {
+  companyName: string;
+  email: string;
+  platform: string;
+  storeCount: number;
+  expiresInDays?: number;
+}): { record: AccessKeyRecord; plaintextKey: string } {
+  const keys = listAccessKeys();
+  const plaintextKey = generatePlaintextKey();
+  const now = new Date();
+  const expiresAt =
+    input.expiresInDays && input.expiresInDays > 0
+      ? new Date(now.getTime() + input.expiresInDays * 86400 * 1000).toISOString()
+      : null;
+
+  const keyId = `k_${crypto.randomBytes(4).toString("hex")}`;
+  const tenantId = `t_${crypto.randomBytes(5).toString("hex")}`;
+
+  const record: AccessKeyRecord = {
+    keyId,
+    tenantId,
+    companyName: input.companyName.trim() || "未命名商户",
+    email: input.email.trim().toLowerCase(),
+    platform: input.platform.trim() || "qianniuhua",
+    storeCount: Math.max(1, Math.min(30, Math.round(Number(input.storeCount) || 1))),
+    keyHash: hashAccessKey(plaintextKey),
+    keyPreview: maskKeyPreview(plaintextKey),
+    status: "active",
+    expiresAt,
+    createdAt: now.toISOString(),
+    lastLoginAt: null,
+  };
+
+  keys.unshift(record);
+  atomicWriteJson(getAccessKeysFile(), keys);
+  return { record, plaintextKey };
+}
+
+function isRecordActive(rec: AccessKeyRecord): boolean {
+  if (rec.status !== "active") return false;
+  if (rec.expiresAt && new Date(rec.expiresAt).getTime() < Date.now()) {
+    return false;
+  }
+  return true;
+}
+
+export function verifyTenantAccessKey(plaintextKey: string): AccessKeyRecord | null {
+  const trimmed = plaintextKey.trim();
+  if (!trimmed) return null;
+  const targetHash = hashAccessKey(trimmed);
+  const keys = listAccessKeys();
+  const idx = keys.findIndex((k) => k.keyHash === targetHash);
+  if (idx === -1) return null;
+  const rec = keys[idx];
+  if (!isRecordActive(rec)) return null;
+
+  keys[idx] = { ...rec, lastLoginAt: new Date().toISOString() };
+  atomicWriteJson(getAccessKeysFile(), keys);
+  return keys[idx];
+}
+
+export function isAccessKeyActive(keyId: string): boolean {
+  const keys = listAccessKeys();
+  const rec = keys.find((k) => k.keyId === keyId);
+  if (!rec) return false;
+  return isRecordActive(rec);
+}
+
+export function getAccessKeyById(keyId: string): AccessKeyRecord | null {
+  return listAccessKeys().find((k) => k.keyId === keyId) || null;
+}
+
+export function setAccessKeyStatus(
+  keyId: string,
+  status: "active" | "revoked"
+): AccessKeyRecord | null {
+  const keys = listAccessKeys();
+  const idx = keys.findIndex((k) => k.keyId === keyId);
+  if (idx === -1) return null;
+  keys[idx] = { ...keys[idx], status };
+  atomicWriteJson(getAccessKeysFile(), keys);
+  return keys[idx];
+}
+
+export function listTrialRequests(): TrialRequestRecord[] {
+  return readJsonArray<TrialRequestRecord>(getTrialRequestsFile()).sort((a, b) =>
+    b.createdAt.localeCompare(a.createdAt)
+  );
+}
+
+export function createTrialRequest(input: {
+  email: string;
+  companyName: string;
+  storeCount: number;
+  platform: string;
+  note?: string;
+}): TrialRequestRecord {
+  const requests = listTrialRequests();
+  const record: TrialRequestRecord = {
+    requestId: `req_${crypto.randomBytes(4).toString("hex")}`,
+    email: input.email.trim().toLowerCase(),
+    companyName: input.companyName.trim(),
+    storeCount: Math.max(1, Math.min(30, Math.round(Number(input.storeCount) || 1))),
+    platform: input.platform.trim() || "qianniuhua",
+    note: (input.note || "").trim().slice(0, 300),
+    status: "pending",
+    createdAt: new Date().toISOString(),
+    handledAt: null,
+    issuedKeyId: null,
+  };
+  requests.unshift(record);
+  atomicWriteJson(getTrialRequestsFile(), requests);
+  return record;
+}
+
+export function approveTrialRequest(
+  requestId: string,
+  expiresInDays?: number
+): {
+  request: TrialRequestRecord;
+  keyRecord: AccessKeyRecord;
+  plaintextKey: string;
+} {
+  const requests = listTrialRequests();
+  const idx = requests.findIndex((r) => r.requestId === requestId);
+  if (idx === -1) {
+    throw new Error("试用申请不存在");
+  }
+  const existing = requests[idx];
+  const { record: keyRecord, plaintextKey } = createAccessKey({
+    companyName: existing.companyName,
+    email: existing.email,
+    platform: existing.platform,
+    storeCount: existing.storeCount,
+    expiresInDays,
+  });
+
+  const updated: TrialRequestRecord = {
+    ...existing,
+    status: "approved",
+    handledAt: new Date().toISOString(),
+    issuedKeyId: keyRecord.keyId,
+  };
+  requests[idx] = updated;
+  atomicWriteJson(getTrialRequestsFile(), requests);
+  return { request: updated, keyRecord, plaintextKey };
+}
+
+export function rejectTrialRequest(requestId: string): TrialRequestRecord | null {
+  const requests = listTrialRequests();
+  const idx = requests.findIndex((r) => r.requestId === requestId);
+  if (idx === -1) return null;
+  requests[idx] = {
+    ...requests[idx],
+    status: "rejected",
+    handledAt: new Date().toISOString(),
+  };
+  atomicWriteJson(getTrialRequestsFile(), requests);
+  return requests[idx];
+}
+
+/**
+ * Node API 路由统一会话校验：验签 + 对 tenant 密钥实时核对是否已被吊销
+ */
+export async function getVerifiedApiSession(
+  request: NextRequest
+): Promise<SessionPayload | null> {
+  const token = request.cookies.get(AUTH_COOKIE_NAME)?.value;
+  const session = await verifySessionToken(token);
+  if (!session) return null;
+  if (session.role === "tenant" && !isAccessKeyActive(session.keyId)) {
+    return null;
+  }
+  return session;
+}

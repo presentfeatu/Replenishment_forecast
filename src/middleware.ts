@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { AUTH_COOKIE_NAME, isValidAuthToken } from "@/lib/auth";
+import { AUTH_COOKIE_NAME, verifySessionToken } from "@/lib/auth";
 
-const PUBLIC_PATHS = ["/login", "/api/auth/login", "/api/auth/logout"];
+const PUBLIC_PATHS = [
+  "/login",
+  "/api/auth/login",
+  "/api/auth/logout",
+  "/api/auth/session",
+  "/api/trial-requests",
+];
 
 function isStaticAsset(pathname: string): boolean {
   return (
@@ -32,12 +38,14 @@ export async function middleware(request: NextRequest) {
   }
 
   const cookieToken = request.cookies.get(AUTH_COOKIE_NAME)?.value;
-  const authenticated = await isValidAuthToken(cookieToken);
+  const session = await verifySessionToken(cookieToken);
+  const authenticated = session !== null;
   const publicOrigin = getPublicOrigin(request);
 
   if (pathname === "/login") {
     if (authenticated) {
-      return NextResponse.redirect(new URL("/", publicOrigin));
+      const target = session.role === "admin" ? "/admin" : "/";
+      return NextResponse.redirect(new URL(target, publicOrigin));
     }
     return NextResponse.next();
   }
@@ -49,7 +57,7 @@ export async function middleware(request: NextRequest) {
   if (!authenticated) {
     if (pathname.startsWith("/api/")) {
       return NextResponse.json(
-        { error: "未登录或会话已过期，请先输入访问密码登录" },
+        { error: "未登录或访问密钥会话已过期，请先输入访问密钥登录" },
         { status: 401 }
       );
     }
@@ -58,6 +66,19 @@ export async function middleware(request: NextRequest) {
       loginUrl.searchParams.set("next", pathname);
     }
     return NextResponse.redirect(loginUrl);
+  }
+
+  // Admin 路由权限控制
+  if (pathname.startsWith("/admin") || pathname.startsWith("/api/admin")) {
+    if (session.role !== "admin") {
+      if (pathname.startsWith("/api/")) {
+        return NextResponse.json(
+          { error: "仅管理员密钥可访问此接口" },
+          { status: 403 }
+        );
+      }
+      return NextResponse.redirect(new URL("/", publicOrigin));
+    }
   }
 
   return NextResponse.next();
