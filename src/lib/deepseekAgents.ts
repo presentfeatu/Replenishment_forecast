@@ -321,11 +321,11 @@ export async function runDeepSeekMultiAgentWorkflow(
         skus: [...effective.items]
           .sort((a, b) => {
             const scoreA =
-              (a.isStockoutRisk ? 4 : 0) +
+              (a.isStockoutHighRisk ? 4 : 0) +
               (a.isExpiryRisk ? 2 : 0) +
               (a.abc === "A" ? 1 : 0);
             const scoreB =
-              (b.isStockoutRisk ? 4 : 0) +
+              (b.isStockoutHighRisk ? 4 : 0) +
               (b.isExpiryRisk ? 2 : 0) +
               (b.abc === "A" ? 1 : 0);
             if (scoreB !== scoreA) return scoreB - scoreA;

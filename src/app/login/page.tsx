@@ -2,18 +2,53 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, ArrowRight, Eye, EyeOff, Loader2, Lock } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowRight,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Loader2,
+  Mail,
+  Store,
+} from "lucide-react";
+
+type LoginTab = "key" | "apply";
+
+const PLATFORM_OPTIONS = [
+  { value: "qianniuhua", label: "美团牵牛花（闪电仓主流）" },
+  { value: "pospal", label: "银豹收银 PosPal（便利店主流）" },
+  { value: "meituan_shangou", label: "美团闪购商家后台" },
+  { value: "other", label: "其他 ERP / 自建表格" },
+];
 
 export default function LoginPage() {
   const router = useRouter();
-  const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
+  const [tab, setTab] = useState<LoginTab>("key");
+
+  // Access Key login state
+  const [accessKey, setAccessKey] = useState("");
+  const [showKey, setShowKey] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  // Trial application state
+  const [email, setEmail] = useState("");
+  const [companyName, setCompanyName] = useState("");
+  const [storeCount, setStoreCount] = useState(3);
+  const [platform, setPlatform] = useState("qianniuhua");
+  const [note, setNote] = useState("");
+  const [applySubmitting, setApplySubmitting] = useState(false);
+  const [applyError, setApplyError] = useState<string | null>(null);
+  const [applySuccess, setApplySuccess] = useState<{
+    email: string;
+    companyName: string;
+  } | null>(null);
+
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!password.trim() || submitting) return;
+    if (!accessKey.trim() || submitting) return;
 
     setSubmitting(true);
     setError(null);
@@ -21,21 +56,22 @@ export default function LoginPage() {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password }),
+        body: JSON.stringify({ accessKey }),
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "访问密码不正确，请重新输入");
+        setError(data.error || "访问密钥无效，请核对后重试");
         setSubmitting(false);
         return;
       }
 
       const params = new URLSearchParams(window.location.search);
       const nextPath = params.get("next");
+      const defaultTarget = data.role === "admin" ? "/admin" : "/";
       const safeNext =
         nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//")
           ? nextPath
-          : "/";
+          : defaultTarget;
 
       router.replace(safeNext);
       router.refresh();
@@ -45,120 +81,194 @@ export default function LoginPage() {
     }
   };
 
+  const handleApply = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (applySubmitting) return;
+    setApplySubmitting(true);
+    setApplyError(null);
+
+    try {
+      const res = await fetch("/api/trial-requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email,
+          companyName,
+          storeCount,
+          platform,
+          note,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setApplyError(data.error || "提交失败，请检查表单内容");
+        setApplySubmitting(false);
+        return;
+      }
+      setApplySuccess({ email: email.trim(), companyName: companyName.trim() });
+      setApplySubmitting(false);
+    } catch {
+      setApplyError("网络连接异常，请稍后重试");
+      setApplySubmitting(false);
+    }
+  };
+
   return (
-    <div className="flex min-h-screen flex-col bg-[#ffffff] text-[#1d1d1f]">
-      {/* Global Nav — DESIGN.md: surface-black (#000000), height 44px, nav-link (12px / 400 / -0.12px) */}
-      <header className="h-[44px] w-full shrink-0 bg-[#000000] text-white">
-        <div className="mx-auto flex h-full max-w-[1440px] items-center justify-between px-6 sm:px-10 text-[12px] font-normal leading-none tracking-[-0.12px]">
-          <span>鲜算补货 · OPC Hackathon 2026</span>
-          <span className="text-[#cccccc]">M1-03 便利店智能补货系统</span>
+    <div className="flex min-h-dvh flex-col bg-[#161618] text-[#ececee]">
+      {/* Sticky Top Header — 56px hairline bar */}
+      <header className="gd-header sticky top-0 z-30 h-14 w-full">
+        <div className="mx-auto flex h-full max-w-6xl items-center justify-between px-6">
+          <div className="flex items-center gap-3">
+            <span className="font-mono text-sm font-semibold tracking-tight text-[#ececee]">
+              fresh<span className="text-[#ceff00]">cast</span>
+            </span>
+            <span className="h-3.5 w-px bg-[#29292e]" />
+            <span className="text-xs text-[#a0a0a8]">
+              鲜算补货 · 即时零售智能补货系统
+            </span>
+          </div>
+          <div className="flex items-center gap-2 rounded-full border border-[#29292e] bg-[#1d1d20] px-3 py-1 font-mono text-[11px] text-[#a0a0a8]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#ceff00]" />
+            <span>PILOT // 1–30 STORES</span>
+          </div>
         </div>
       </header>
 
-      {/* 左右分栏主区域 — DESIGN.md: 近黑板块 (#272729) 与纯白板块 (#ffffff) 零边框无缝拼接，以色块切换作为分隔 */}
-      <main className="grid flex-1 grid-cols-1 lg:grid-cols-12">
-        {/* 左侧：深色品牌展示板块 (product-tile-dark #272729) */}
-        <section className="flex flex-col justify-between bg-[#272729] px-8 py-12 text-white sm:px-14 sm:py-16 lg:col-span-7 lg:px-16 lg:py-20">
-          <div className="max-w-[540px]">
-            <p className="text-[14px] font-semibold leading-[1.29] tracking-[-0.224px] text-[#2997ff]">
-              M1-03 公网演示环境
-            </p>
-            <h1 className="mt-4 text-[34px] font-semibold leading-[1.07] tracking-[-0.28px] text-white sm:text-[40px] lg:text-[56px]">
-              鲜算补货
+      {/* Main Split Editorial Layout */}
+      <main className="mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 border-x border-[#29292e] lg:grid-cols-12">
+        {/* Left: Editorial Value Prop with Signature Pinstripe */}
+        <section className="gd-pinstripe flex flex-col justify-between border-b border-[#29292e] px-8 py-12 lg:col-span-7 lg:border-r lg:border-b-0 lg:px-14 lg:py-16">
+          <div className="max-w-xl">
+            <div className="inline-flex items-center gap-2 rounded-full border border-[#29292e] bg-[#1d1d20] px-3 py-1 font-mono text-[11px] uppercase tracking-[0.08em] text-[#a0a0a8]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#22c55e]" />
+              INSTANT RETAIL &amp; HIGH-TURNOVER STORES
+            </div>
+            <h1 className="mt-6 text-4xl font-bold leading-[1.08] tracking-[-0.035em] text-[#ececee] sm:text-5xl">
+              把 3,000+ SKU 补货，
+              <br />
+              缩成 <span className="text-[#ceff00]">3 分钟</span>。
             </h1>
-            <p className="mt-4 text-[21px] font-normal leading-[1.24] tracking-[0.196px] text-[#cccccc] sm:text-[28px] sm:leading-[1.14]">
-              让每一次便利店补货，都有据可依。
+            <p className="mt-5 max-w-lg text-[15px] leading-[1.65] text-[#a0a0a8]">
+              专为美团闪电仓、景区与园区高周转便利店（1–30 店）打造的轻量 AI 补货副驾驶。无需更换现有收银或 ERP，直接拖入导出表格即可输出采购单。
             </p>
           </div>
 
-          {/* 核心能力要点 — 纯排版层级，无装饰卡片与阴影 */}
-          <div className="mt-12 max-w-[540px] divide-y divide-white/10 lg:mt-16">
-            <div className="py-5 first:pt-0">
-              <div className="text-[12px] font-normal leading-none tracking-[-0.12px] text-[#2997ff]">
-                01 · 实时气象预测
+          <div className="mt-12 grid grid-cols-1 gap-px overflow-hidden rounded-[12px] border border-[#29292e] bg-[#29292e] sm:grid-cols-3">
+            <div className="bg-[#1d1d20] p-5">
+              <div className="font-mono text-[11px] tracking-[0.08em] text-[#ceff00]">
+                01 // ZERO FRICTION
               </div>
-              <h2 className="mt-2 text-[17px] font-semibold leading-[1.24] tracking-[-0.374px] text-white">
-                AI 气象对比银豹公式
+              <h2 className="mt-2 text-sm font-semibold text-[#ececee]">
+                原表直导 · 零改造
               </h2>
-              <p className="mt-1 text-[14px] font-normal leading-[1.43] tracking-[-0.224px] text-[#cccccc]">
-                结合当日实时天气与未来 3 天预报，自动对比银豹基线输出精准建议箱数。
+              <p className="mt-1.5 text-xs leading-relaxed text-[#a0a0a8]">
+                原生适配牵牛花、银豹、美团闪购 `.xlsx` 导出表，自动修复 69 条码并过滤退款单。
               </p>
             </div>
-
-            <div className="py-5">
-              <div className="text-[12px] font-normal leading-none tracking-[-0.12px] text-[#2997ff]">
-                02 · 多 Agent 协同
+            <div className="bg-[#1d1d20] p-5">
+              <div className="font-mono text-[11px] tracking-[0.08em] text-[#ceff00]">
+                02 // WEATHER AI
               </div>
-              <h2 className="mt-2 text-[17px] font-semibold leading-[1.24] tracking-[-0.374px] text-white">
-                三步智能诊断联动
+              <h2 className="mt-2 text-sm font-semibold text-[#ececee]">
+                气象与突发指令联动
               </h2>
-              <p className="mt-1 text-[14px] font-normal leading-[1.43] tracking-[-0.224px] text-[#cccccc]">
-                顺序联动断货报损归因、临期出清策略与企微/飞书晨报自动播报。
+              <p className="mt-1.5 text-xs leading-relaxed text-[#a0a0a8]">
+                实测天气 + 台风/周末/活动自然语言调参，透明展示公式对比与在途防重拦截。
               </p>
             </div>
-
-            <div className="py-5 last:pb-0">
-              <div className="text-[12px] font-normal leading-none tracking-[-0.12px] text-[#2997ff]">
-                03 · 服务端共享配置
+            <div className="bg-[#1d1d20] p-5">
+              <div className="font-mono text-[11px] tracking-[0.08em] text-[#ceff00]">
+                03 // CLOSED LOOP
               </div>
-              <h2 className="mt-2 text-[17px] font-semibold leading-[1.24] tracking-[-0.374px] text-white">
-                一人配置，全员可用
+              <h2 className="mt-2 text-sm font-semibold text-[#ececee]">
+                一键回导采购单
               </h2>
-              <p className="mt-1 text-[14px] font-normal leading-[1.43] tracking-[-0.224px] text-[#cccccc]">
-                大模型接口与凭据托管于服务端，公网演示期间所有访客登录即享实时推理。
+              <p className="mt-1.5 text-xs leading-relaxed text-[#a0a0a8]">
+                支持按牵牛花 / 银豹 / 供应商清单导出 `.xlsx`，多仓云端隔离保存，换设备无缝衔接。
               </p>
             </div>
           </div>
         </section>
 
-        {/* 右侧：纯白登录验证板块 (product-tile-light #ffffff) */}
-        <section className="flex flex-col justify-between bg-[#ffffff] px-8 py-12 sm:px-14 sm:py-16 lg:col-span-5 lg:px-14">
-          <div className="flex flex-1 items-center justify-center">
-            <div className="w-full max-w-[380px]">
-              <p className="text-[14px] font-semibold leading-[1.29] tracking-[-0.224px] text-[#0066cc]">
-                演示访问验证
-              </p>
-              <h2 className="mt-2 text-[28px] font-semibold leading-[1.14] tracking-[-0.28px] text-[#1d1d1f] sm:text-[34px] sm:leading-[1.2]">
-                进入工作台
-              </h2>
-              <p className="mt-2 text-[17px] font-normal leading-[1.47] tracking-[-0.374px] text-[#7a7a7a]">
-                请输入访问密码以继续使用系统。
-              </p>
+        {/* Right: Access Key Login / Trial Application Card */}
+        <section className="flex flex-col justify-center bg-[#161618] px-6 py-12 sm:px-10 lg:col-span-5">
+          <div className="mx-auto w-full max-w-[400px]">
+            {/* Segmented Tab Switcher */}
+            <div className="grid grid-cols-2 gap-1 rounded-[10px] border border-[#29292e] bg-[#1d1d20] p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setTab("key");
+                  setError(null);
+                }}
+                className={`flex items-center justify-center gap-1.5 rounded-[7px] py-2 text-xs font-semibold transition ${
+                  tab === "key"
+                    ? "bg-[#ceff00] text-[#161618]"
+                    : "text-[#a0a0a8] hover:text-[#ececee]"
+                }`}
+              >
+                <KeyRound className="h-3.5 w-3.5" />
+                访问密钥登录
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTab("apply");
+                  setApplyError(null);
+                }}
+                className={`flex items-center justify-center gap-1.5 rounded-[7px] py-2 text-xs font-semibold transition ${
+                  tab === "apply"
+                    ? "bg-[#ceff00] text-[#161618]"
+                    : "text-[#a0a0a8] hover:text-[#ececee]"
+                }`}
+              >
+                <Mail className="h-3.5 w-3.5" />
+                申请首批试用
+              </button>
+            </div>
 
-              {/* Store Utility Card — DESIGN.md: #ffffff, 1px #e0e0e0 hairline, rounded-[18px], no shadow */}
-              <div className="mt-8 rounded-[18px] border border-[#e0e0e0] bg-white p-6">
-                <form onSubmit={handleSubmit} className="space-y-5">
+            {tab === "key" ? (
+              <div className="gd-card mt-5 p-6">
+                <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#82828b]">
+                  ACCESS VERIFICATION
+                </div>
+                <h2 className="mt-1.5 text-xl font-semibold text-[#ececee]">
+                  输入专属访问密钥
+                </h2>
+                <p className="mt-1 text-xs text-[#a0a0a8]">
+                  支持试用客户密钥、管理员密钥或公共演示口令。
+                </p>
+
+                <form onSubmit={handleLogin} className="mt-5 space-y-4">
                   <div>
                     <label
-                      htmlFor="demo-password"
-                      className="mb-2 block text-[14px] font-semibold leading-[1.29] tracking-[-0.224px] text-[#1d1d1f]"
+                      htmlFor="access-key-input"
+                      className="mb-1.5 block font-mono text-[11px] uppercase tracking-[0.06em] text-[#a0a0a8]"
                     >
-                      访问密码
+                      ACCESS KEY
                     </label>
-
-                    {/* Pill Input — DESIGN.md search-input grammar: rounded-full, h-[44px], 17px body */}
                     <div className="relative">
-                      <Lock className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-[#7a7a7a]" />
+                      <KeyRound className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#82828b]" />
                       <input
-                        id="demo-password"
-                        type={showPassword ? "text" : "password"}
-                        value={password}
+                        id="access-key-input"
+                        type={showKey ? "text" : "password"}
+                        value={accessKey}
                         onChange={(e) => {
-                          setPassword(e.target.value);
+                          setAccessKey(e.target.value);
                           if (error) setError(null);
                         }}
-                        placeholder="请输入演示密码"
+                        placeholder="如 XS-8F2A-4B1C-9D0E"
                         autoFocus
                         autoComplete="current-password"
-                        className="h-[44px] w-full rounded-full border border-black/[0.12] bg-white pr-11 pl-11 text-[17px] font-normal leading-[1.47] tracking-[-0.374px] text-[#1d1d1f] placeholder:text-[#7a7a7a]"
+                        className="gd-input h-11 w-full pr-10 pl-10 font-mono text-sm"
                       />
                       <button
                         type="button"
-                        onClick={() => setShowPassword((prev) => !prev)}
-                        className="absolute top-1/2 right-3.5 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-[#7a7a7a] transition active:scale-95"
-                        aria-label={showPassword ? "隐藏密码" : "显示密码"}
+                        onClick={() => setShowKey((prev) => !prev)}
+                        className="absolute top-1/2 right-2.5 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded text-[#82828b] hover:text-[#ececee]"
+                        aria-label={showKey ? "隐藏密钥" : "显示密钥"}
                       >
-                        {showPassword ? (
+                        {showKey ? (
                           <EyeOff className="h-4 w-4" />
                         ) : (
                           <Eye className="h-4 w-4" />
@@ -170,55 +280,204 @@ export default function LoginPage() {
                   {error && (
                     <div
                       role="alert"
-                      className="flex items-center gap-2 rounded-[11px] border border-[#e0e0e0] bg-[#f5f5f7] px-3.5 py-2.5 text-[14px] font-normal leading-[1.43] tracking-[-0.224px] text-[#1d1d1f]"
+                      className="flex items-start gap-2 rounded-[8px] border border-[#ef4444]/40 bg-[#ef4444]/10 px-3 py-2.5 text-xs text-[#fca5a5]"
                     >
-                      <AlertCircle className="h-4 w-4 shrink-0 text-[#0066cc]" />
+                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#ef4444]" />
                       <span>{error}</span>
                     </div>
                   )}
 
-                  {/* Primary Blue Pill CTA — DESIGN.md: #0066cc, rounded-full, weight 400, active scale 0.95 */}
                   <button
                     type="submit"
-                    disabled={!password.trim() || submitting}
-                    className="apple-btn-primary flex h-[48px] w-full items-center justify-center gap-2 px-7 text-[17px] font-normal leading-[1.47] tracking-[-0.374px] disabled:opacity-45"
+                    disabled={!accessKey.trim() || submitting}
+                    className="gd-btn-primary flex h-11 w-full items-center justify-center gap-2 text-sm disabled:opacity-45"
                   >
                     {submitting ? (
                       <>
                         <Loader2 className="h-4 w-4 animate-spin" />
-                        正在验证…
+                        正在验证密钥…
                       </>
                     ) : (
                       <>
-                        进入工作台
+                        进入补货工作台
                         <ArrowRight className="h-4 w-4" />
                       </>
                     )}
                   </button>
-
-                  <p className="text-center text-[12px] font-normal leading-[1.4] tracking-[-0.12px] text-[#7a7a7a]">
-                    登录后自动同步服务端共享模型配置
-                  </p>
                 </form>
-              </div>
-            </div>
-          </div>
 
-          {/* 底部备案信息 — 清晰可见 */}
-          <footer className="mt-10 border-t border-[#f0f0f0] pt-5 text-center text-[12px] font-normal leading-[1.6] tracking-[-0.12px] text-[#7a7a7a]">
-            <span>鲜算补货 (M1-03)</span>
-            <span className="mx-2 text-[#e0e0e0]">|</span>
-            <a
-              href="https://beian.miit.gov.cn/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[#333333] transition hover:text-[#0066cc]"
-            >
-              粤ICP备2026147530号
-            </a>
-          </footer>
+                <div className="mt-5 flex items-center justify-between border-t border-[#29292e] pt-4 text-xs text-[#82828b]">
+                  <span>还没有专属密钥？</span>
+                  <button
+                    type="button"
+                    onClick={() => setTab("apply")}
+                    className="font-medium text-[#ceff00] hover:underline"
+                  >
+                    免费申请试用 →
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="gd-card mt-5 p-6">
+                <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#ceff00]">
+                  PILOT APPLICATION
+                </div>
+                <h2 className="mt-1.5 text-xl font-semibold text-[#ececee]">
+                  申请首批试用密钥
+                </h2>
+                <p className="mt-1 text-xs text-[#a0a0a8]">
+                  提交后管理员审核通过，系统将直接向您的邮箱发送专属访问密钥与登录链接。
+                </p>
+
+                {applySuccess ? (
+                  <div className="mt-5 rounded-[10px] border border-[#22c55e]/40 bg-[#22c55e]/10 p-4">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-[#22c55e]">
+                      <CheckCircle2 className="h-4 w-4" />
+                      申请已提交成功
+                    </div>
+                    <p className="mt-2 text-xs leading-relaxed text-[#ececee]">
+                      我们已收到 <strong>{applySuccess.companyName}</strong> 的试用申请。审核通过后，专属访问密钥将自动发送至：
+                    </p>
+                    <div className="mt-2 rounded bg-[#161618] px-3 py-1.5 font-mono text-xs text-[#ceff00]">
+                      {applySuccess.email}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setApplySuccess(null);
+                        setTab("key");
+                      }}
+                      className="gd-btn-secondary mt-4 w-full py-2 text-xs"
+                    >
+                      返回密钥登录
+                    </button>
+                  </div>
+                ) : (
+                  <form onSubmit={handleApply} className="mt-5 space-y-3.5">
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-[#a0a0a8]">
+                        接收密钥的邮箱 *
+                      </label>
+                      <input
+                        type="email"
+                        required
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="your-email@company.com"
+                        className="gd-input h-10 w-full px-3 text-sm"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-[#a0a0a8]">
+                        前置仓 / 门店品牌名称 *
+                      </label>
+                      <div className="relative">
+                        <Store className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#82828b]" />
+                        <input
+                          type="text"
+                          required
+                          value={companyName}
+                          onChange={(e) => setCompanyName(e.target.value)}
+                          placeholder="如：海口国贸24h闪电仓"
+                          className="gd-input h-10 w-full pr-3 pl-9 text-sm"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="mb-1 block text-xs font-medium text-[#a0a0a8]">
+                          仓/店数量
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={30}
+                          value={storeCount}
+                          onChange={(e) => setStoreCount(Number(e.target.value))}
+                          className="gd-input h-10 w-full px-3 font-mono text-sm tabular-nums"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-medium text-[#a0a0a8]">
+                          主力系统
+                        </label>
+                        <select
+                          value={platform}
+                          onChange={(e) => setPlatform(e.target.value)}
+                          className="gd-input h-10 w-full px-2.5 text-xs"
+                        >
+                          {PLATFORM_OPTIONS.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-[#a0a0a8]">
+                        备注（选填，如所在城市或核心痛点）
+                      </label>
+                      <input
+                        type="text"
+                        value={note}
+                        onChange={(e) => setNote(e.target.value)}
+                        placeholder="如：三亚景区3家店，短保鲜奶与防晒品波动大"
+                        className="gd-input h-10 w-full px-3 text-xs"
+                      />
+                    </div>
+
+                    {applyError && (
+                      <div
+                        role="alert"
+                        className="flex items-start gap-2 rounded-[8px] border border-[#ef4444]/40 bg-[#ef4444]/10 px-3 py-2 text-xs text-[#fca5a5]"
+                      >
+                        <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#ef4444]" />
+                        <span>{applyError}</span>
+                      </div>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={applySubmitting}
+                      className="gd-btn-primary flex h-11 w-full items-center justify-center gap-2 text-sm disabled:opacity-45"
+                    >
+                      {applySubmitting ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          提交中…
+                        </>
+                      ) : (
+                        <>
+                          提交申请 · 邮件获取密钥
+                          <ArrowRight className="h-4 w-4" />
+                        </>
+                      )}
+                    </button>
+                  </form>
+                )}
+              </div>
+            )}
+          </div>
         </section>
       </main>
+
+      {/* Minimal Hairline Footer */}
+      <footer className="border-t border-[#29292e] py-4 text-center font-mono text-[11px] text-[#82828b]">
+        <span>鲜算补货 FRESHCAST</span>
+        <span className="mx-2 text-[#29292e]">|</span>
+        <a
+          href="https://beian.miit.gov.cn/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="transition hover:text-[#ececee]"
+        >
+          粤ICP备2026147530号
+        </a>
+      </footer>
     </div>
   );
 }

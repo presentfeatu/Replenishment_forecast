@@ -1,0 +1,882 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  AlertCircle,
+  Check,
+  CheckCircle2,
+  Copy,
+  KeyRound,
+  LayoutDashboard,
+  Loader2,
+  LogOut,
+  Mail,
+  Plus,
+  RefreshCw,
+  Send,
+  Settings2,
+  ShieldAlert,
+  ShieldCheck,
+  X,
+} from "lucide-react";
+
+interface TrialRequestItem {
+  requestId: string;
+  email: string;
+  companyName: string;
+  storeCount: number;
+  platform: string;
+  note: string;
+  status: "pending" | "approved" | "rejected";
+  createdAt: string;
+  handledAt: string | null;
+  issuedKeyId: string | null;
+}
+
+interface AccessKeyItem {
+  keyId: string;
+  tenantId: string;
+  companyName: string;
+  email: string;
+  platform: string;
+  storeCount: number;
+  keyPreview: string;
+  status: "active" | "revoked";
+  expiresAt: string | null;
+  createdAt: string;
+  lastLoginAt: string | null;
+}
+
+interface SmtpInfo {
+  configured: boolean;
+  host: string;
+  port: number;
+  from: string;
+}
+
+interface GlobalLlmSettings {
+  protocol: "openai" | "anthropic";
+  baseUrl: string;
+  model: string;
+  webhookUrl: string;
+  hasServerApiKey: boolean;
+  maskedApiKey: string;
+  hasEnvApiKey: boolean;
+}
+
+const PLATFORM_LABELS: Record<string, string> = {
+  qianniuhua: "美团牵牛花",
+  pospal: "银豹 PosPal",
+  meituan_shangou: "美团闪购",
+  other: "其他系统",
+};
+
+export default function AdminPage() {
+  const router = useRouter();
+  const [activeTab, setActiveTab] = useState<"requests" | "keys" | "system">("requests");
+  const [loading, setLoading] = useState(true);
+  const [requests, setRequests] = useState<TrialRequestItem[]>([]);
+  const [keys, setKeys] = useState<AccessKeyItem[]>([]);
+  const [smtp, setSmtp] = useState<SmtpInfo>({
+    configured: false,
+    host: "",
+    port: 465,
+    from: "",
+  });
+  const [toast, setToast] = useState<{ text: string; isError?: boolean } | null>(null);
+
+  // Issued key modal
+  const [issuedModal, setIssuedModal] = useState<{
+    companyName: string;
+    email: string;
+    plaintextKey: string;
+    emailSent: boolean;
+    emailError?: string;
+  } | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  // Manual create key form
+  const [newCompany, setNewCompany] = useState("");
+  const [newEmail, setNewEmail] = useState("");
+  const [newPlatform, setNewPlatform] = useState("qianniuhua");
+  const [newStoreCount, setNewStoreCount] = useState(3);
+  const [newExpiresDays, setNewExpiresDays] = useState(30);
+  const [creatingKey, setCreatingKey] = useState(false);
+
+  // System settings (Global LLM + SMTP test)
+  const [llmSettings, setLlmSettings] = useState<GlobalLlmSettings | null>(null);
+  const [llmProtocol, setLlmProtocol] = useState<"openai" | "anthropic">("openai");
+  const [llmBaseUrl, setLlmBaseUrl] = useState("");
+  const [llmModel, setLlmModel] = useState("");
+  const [llmApiKey, setLlmApiKey] = useState("");
+  const [savingLlm, setSavingLlm] = useState(false);
+  const [testEmailTo, setTestEmailTo] = useState("");
+  const [testingEmail, setTestingEmail] = useState(false);
+
+  const showToast = (text: string, isError = false) => {
+    setToast({ text, isError });
+    setTimeout(() => setToast(null), 4000);
+  };
+
+  const fetchAll = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [reqRes, keyRes, setRes] = await Promise.all([
+        fetch("/api/admin/trial-requests"),
+        fetch("/api/admin/keys"),
+        fetch("/api/settings"),
+      ]);
+      if (reqRes.status === 401 || reqRes.status === 403) {
+        router.replace("/login");
+        return;
+      }
+      const reqData = await reqRes.json();
+      const keyData = await keyRes.json();
+      const setData = await setRes.json();
+
+      setRequests(reqData.requests || []);
+      setKeys(keyData.keys || []);
+      if (keyData.smtp) setSmtp(keyData.smtp);
+      if (setData.settings) {
+        setLlmSettings(setData.settings);
+        setLlmProtocol(setData.settings.protocol || "openai");
+        setLlmBaseUrl(setData.settings.baseUrl || "");
+        setLlmModel(setData.settings.model || "");
+      }
+    } catch {
+      showToast("拉取管理数据失败，请刷新重试", true);
+    } finally {
+      setLoading(false);
+    }
+  }, [router]);
+
+  useEffect(() => {
+    fetchAll();
+  }, [fetchAll]);
+
+  const handleApprove = async (req: TrialRequestItem) => {
+    try {
+      const res = await fetch(`/api/admin/trial-requests/${req.requestId}/approve`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ expiresInDays: 30 }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || "审批失败", true);
+        return;
+      }
+      setIssuedModal({
+        companyName: req.companyName,
+        email: req.email,
+        plaintextKey: data.plaintextKey,
+        emailSent: Boolean(data.emailSent),
+        emailError: data.emailError,
+      });
+      setCopied(false);
+      await fetchAll();
+    } catch {
+      showToast("审批请求失败", true);
+    }
+  };
+
+  const handleReject = async (requestId: string) => {
+    try {
+      const res = await fetch("/api/admin/trial-requests", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ requestId, action: "reject" }),
+      });
+      if (res.ok) {
+        showToast("已拒绝该试用申请");
+        await fetchAll();
+      }
+    } catch {
+      showToast("操作失败", true);
+    }
+  };
+
+  const handleCreateManualKey = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (creatingKey) return;
+    setCreatingKey(true);
+    try {
+      const res = await fetch("/api/admin/keys", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          companyName: newCompany,
+          email: newEmail,
+          platform: newPlatform,
+          storeCount: newStoreCount,
+          expiresInDays: newExpiresDays,
+          sendEmail: true,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || "创建失败", true);
+        setCreatingKey(false);
+        return;
+      }
+      setIssuedModal({
+        companyName: newCompany,
+        email: newEmail,
+        plaintextKey: data.plaintextKey,
+        emailSent: Boolean(data.emailSent),
+        emailError: data.emailError,
+      });
+      setCopied(false);
+      setNewCompany("");
+      setNewEmail("");
+      await fetchAll();
+    } catch {
+      showToast("创建密钥失败", true);
+    } finally {
+      setCreatingKey(false);
+    }
+  };
+
+  const handleToggleKeyStatus = async (item: AccessKeyItem) => {
+    const nextStatus = item.status === "active" ? "revoked" : "active";
+    try {
+      const res = await fetch(`/api/admin/keys/${item.keyId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      if (res.ok) {
+        showToast(
+          nextStatus === "revoked"
+            ? `已停用 ${item.companyName} 的访问密钥`
+            : `已恢复 ${item.companyName} 的访问密钥`
+        );
+        await fetchAll();
+      }
+    } catch {
+      showToast("更新状态失败", true);
+    }
+  };
+
+  const handleSaveGlobalLlm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingLlm(true);
+    try {
+      const res = await fetch("/api/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          protocol: llmProtocol,
+          baseUrl: llmBaseUrl,
+          model: llmModel,
+          apiKey: llmApiKey.trim() || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || "保存失败", true);
+      } else {
+        setLlmSettings(data.settings);
+        setLlmApiKey("");
+        showToast("已保存全局大模型配置，所有试用客户生效");
+      }
+    } catch {
+      showToast("保存失败", true);
+    } finally {
+      setSavingLlm(false);
+    }
+  };
+
+  const handleSendTestEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setTestingEmail(true);
+    try {
+      const res = await fetch("/api/admin/email-test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ to: testEmailTo }),
+      });
+      const data = await res.json();
+      if (data.sent) {
+        showToast(`测试邮件已发送至 ${testEmailTo}`);
+      } else {
+        showToast(data.error || "SMTP 发送失败", true);
+      }
+    } catch {
+      showToast("发送测试邮件异常", true);
+    } finally {
+      setTestingEmail(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    await fetch("/api/auth/logout", { method: "POST" });
+    router.replace("/login");
+  };
+
+  const pendingCount = requests.filter((r) => r.status === "pending").length;
+  const activeKeyCount = keys.filter((k) => k.status === "active").length;
+
+  return (
+    <div className="min-h-dvh bg-[#161618] text-[#ececee]">
+      {/* Sticky Top Header */}
+      <header className="gd-header sticky top-0 z-30 h-14">
+        <div className="mx-auto flex h-full max-w-6xl items-center justify-between px-6">
+          <div className="flex items-center gap-3">
+            <span className="font-mono text-sm font-semibold text-[#ececee]">
+              fresh<span className="text-[#ceff00]">cast</span>
+            </span>
+            <span className="rounded border border-[#ceff00]/40 bg-[#ceff00]/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#ceff00]">
+              ADMIN CONSOLE
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <Link
+              href="/"
+              className="gd-btn-secondary inline-flex h-8 items-center gap-1.5 px-3 text-xs"
+            >
+              <LayoutDashboard className="h-3.5 w-3.5" />
+              进入补货工作台
+            </Link>
+            <button
+              type="button"
+              onClick={fetchAll}
+              className="gd-btn-secondary inline-flex h-8 items-center gap-1.5 px-3 text-xs"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+              刷新
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="gd-btn-secondary inline-flex h-8 items-center gap-1.5 px-3 text-xs text-[#a0a0a8]"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              退出
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-6xl px-6 py-8">
+        {toast && (
+          <div
+            className={`mb-6 flex items-center gap-2 rounded-[10px] border px-4 py-3 text-xs ${
+              toast.isError
+                ? "border-[#ef4444]/40 bg-[#ef4444]/10 text-[#fca5a5]"
+                : "border-[#22c55e]/40 bg-[#22c55e]/10 text-[#86efac]"
+            }`}
+          >
+            {toast.isError ? (
+              <AlertCircle className="h-4 w-4 shrink-0" />
+            ) : (
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+            )}
+            <span>{toast.text}</span>
+          </div>
+        )}
+
+        {/* 4-column Hairline KPI Grid */}
+        <section className="grid grid-cols-2 gap-px overflow-hidden rounded-[12px] border border-[#29292e] bg-[#29292e] sm:grid-cols-4">
+          <div className="bg-[#1d1d20] p-5">
+            <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#82828b]">
+              PENDING REQUESTS
+            </div>
+            <div className="mt-2 font-mono text-3xl font-semibold tabular-nums text-[#ceff00]">
+              {pendingCount}
+            </div>
+            <div className="mt-1 text-xs text-[#a0a0a8]">待审批试用申请</div>
+          </div>
+          <div className="bg-[#1d1d20] p-5">
+            <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#82828b]">
+              ACTIVE KEYS
+            </div>
+            <div className="mt-2 font-mono text-3xl font-semibold tabular-nums text-[#ececee]">
+              {activeKeyCount}
+            </div>
+            <div className="mt-1 text-xs text-[#a0a0a8]">生效中客户密钥</div>
+          </div>
+          <div className="bg-[#1d1d20] p-5">
+            <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#82828b]">
+              TOTAL TENANTS
+            </div>
+            <div className="mt-2 font-mono text-3xl font-semibold tabular-nums text-[#ececee]">
+              {keys.length}
+            </div>
+            <div className="mt-1 text-xs text-[#a0a0a8]">累计开通试用租户</div>
+          </div>
+          <div className="bg-[#1d1d20] p-5">
+            <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#82828b]">
+              SMTP DELIVERY
+            </div>
+            <div className="mt-2 flex items-center gap-2 font-mono text-lg font-semibold">
+              <span
+                className={`h-2.5 w-2.5 rounded-full ${
+                  smtp.configured ? "bg-[#22c55e]" : "bg-[#f59e0b]"
+                }`}
+              />
+              <span>{smtp.configured ? "READY" : "NOT SET"}</span>
+            </div>
+            <div className="mt-1 truncate text-xs text-[#a0a0a8]">
+              {smtp.configured ? smtp.host : "未配置时审批后可复制发码"}
+            </div>
+          </div>
+        </section>
+
+        {/* Tabs */}
+        <div className="mt-6 flex flex-wrap gap-1.5 rounded-[10px] border border-[#29292e] bg-[#1d1d20] p-1">
+          {[
+            { id: "requests" as const, label: `试用申请审批 (${pendingCount})`, icon: Mail },
+            { id: "keys" as const, label: `已发密钥管理 (${keys.length})`, icon: KeyRound },
+            { id: "system" as const, label: "全局大模型 & SMTP 邮件", icon: Settings2 },
+          ].map((t) => {
+            const Icon = t.icon;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setActiveTab(t.id)}
+                className={`inline-flex items-center gap-2 rounded-[7px] px-4 py-2 text-xs font-semibold transition ${
+                  activeTab === t.id
+                    ? "bg-[#ceff00] text-[#161618]"
+                    : "text-[#a0a0a8] hover:text-[#ececee]"
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Tab 1: Trial Requests */}
+        {activeTab === "requests" && (
+          <section className="gd-card mt-5 overflow-hidden">
+            <div className="flex items-center justify-between border-b border-[#29292e] px-5 py-4">
+              <div>
+                <h2 className="text-sm font-semibold text-[#ececee]">
+                  首批试用申请队列
+                </h2>
+                <p className="mt-0.5 text-xs text-[#82828b]">
+                  点击「批准并发邮件」将自动生成唯一访问密钥、分配独立多仓空间并发送至客户邮箱。
+                </p>
+              </div>
+            </div>
+
+            {requests.length === 0 ? (
+              <div className="px-6 py-14 text-center text-sm text-[#82828b]">
+                暂无试用申请。客户可在 `/login` 切换到「申请首批试用」提交邮箱。
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-[#29292e] bg-[#161618] font-mono text-[11px] uppercase text-[#82828b]">
+                    <tr>
+                      <th className="px-5 py-3">商户 / 邮箱</th>
+                      <th className="px-4 py-3">规模与主力系统</th>
+                      <th className="px-4 py-3">备注</th>
+                      <th className="px-4 py-3">状态</th>
+                      <th className="px-5 py-3 text-right">操作</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#29292e]">
+                    {requests.map((r) => (
+                      <tr key={r.requestId} className="hover:bg-[#232327]/60">
+                        <td className="px-5 py-3.5">
+                          <div className="font-semibold text-[#ececee]">
+                            {r.companyName}
+                          </div>
+                          <div className="mt-0.5 font-mono text-[11px] text-[#a0a0a8]">
+                            {r.email}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <span className="font-mono text-[#ececee]">
+                            {r.storeCount} 仓/店
+                          </span>
+                          <span className="mx-1.5 text-[#4d4d55]">·</span>
+                          <span className="text-[#a0a0a8]">
+                            {PLATFORM_LABELS[r.platform] || r.platform}
+                          </span>
+                        </td>
+                        <td className="max-w-xs truncate px-4 py-3.5 text-[#a0a0a8]">
+                          {r.note || "-"}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          {r.status === "pending" ? (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-[#f59e0b]/40 bg-[#f59e0b]/10 px-2.5 py-0.5 font-mono text-[11px] text-[#fbbf24]">
+                              PENDING
+                            </span>
+                          ) : r.status === "approved" ? (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-[#22c55e]/40 bg-[#22c55e]/10 px-2.5 py-0.5 font-mono text-[11px] text-[#4ade80]">
+                              APPROVED
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-[#29292e] bg-[#26262a] px-2.5 py-0.5 font-mono text-[11px] text-[#82828b]">
+                              REJECTED
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-5 py-3.5 text-right">
+                          {r.status === "pending" ? (
+                            <div className="inline-flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => handleApprove(r)}
+                                className="gd-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
+                              >
+                                <Send className="h-3 w-3" />
+                                批准并发邮件
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleReject(r.requestId)}
+                                className="gd-btn-secondary px-2.5 py-1.5 text-xs text-[#a0a0a8]"
+                              >
+                                拒绝
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="font-mono text-[11px] text-[#82828b]">
+                              {r.handledAt ? r.handledAt.slice(0, 16).replace("T", " ") : "-"}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* Tab 2: Issued Keys + Manual Creation */}
+        {activeTab === "keys" && (
+          <div className="mt-5 space-y-5">
+            <form onSubmit={handleCreateManualKey} className="gd-card p-5">
+              <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#ceff00]">
+                DIRECT ISSUE
+              </div>
+              <h2 className="mt-1 text-sm font-semibold text-[#ececee]">
+                手动发放专属密钥并发送邮件
+              </h2>
+              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-6">
+                <input
+                  type="text"
+                  required
+                  value={newCompany}
+                  onChange={(e) => setNewCompany(e.target.value)}
+                  placeholder="客户 / 闪电仓名称"
+                  className="gd-input h-10 px-3 text-xs sm:col-span-2"
+                />
+                <input
+                  type="email"
+                  required
+                  value={newEmail}
+                  onChange={(e) => setNewEmail(e.target.value)}
+                  placeholder="接收密钥的邮箱"
+                  className="gd-input h-10 px-3 text-xs sm:col-span-2"
+                />
+                <select
+                  value={newPlatform}
+                  onChange={(e) => setNewPlatform(e.target.value)}
+                  className="gd-input h-10 px-2.5 text-xs"
+                >
+                  <option value="qianniuhua">牵牛花</option>
+                  <option value="pospal">银豹</option>
+                  <option value="meituan_shangou">美团闪购</option>
+                  <option value="other">其他</option>
+                </select>
+                <button
+                  type="submit"
+                  disabled={creatingKey}
+                  className="gd-btn-primary inline-flex h-10 items-center justify-center gap-1.5 px-4 text-xs"
+                >
+                  {creatingKey ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Plus className="h-3.5 w-3.5" />
+                  )}
+                  生成并发信
+                </button>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-[#82828b]">
+                <label className="inline-flex items-center gap-2">
+                  <span>仓数:</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={30}
+                    value={newStoreCount}
+                    onChange={(e) => setNewStoreCount(Number(e.target.value))}
+                    className="gd-input h-7 w-16 px-2 font-mono text-xs"
+                  />
+                </label>
+                <label className="inline-flex items-center gap-2">
+                  <span>有效天数:</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={365}
+                    value={newExpiresDays}
+                    onChange={(e) => setNewExpiresDays(Number(e.target.value))}
+                    className="gd-input h-7 w-20 px-2 font-mono text-xs"
+                  />
+                </label>
+              </div>
+            </form>
+
+            <section className="gd-card overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-[#29292e] bg-[#161618] font-mono text-[11px] uppercase text-[#82828b]">
+                    <tr>
+                      <th className="px-5 py-3">租户 / 邮箱</th>
+                      <th className="px-4 py-3">密钥预览</th>
+                      <th className="px-4 py-3">系统 / 规模</th>
+                      <th className="px-4 py-3">最后登录</th>
+                      <th className="px-4 py-3">状态</th>
+                      <th className="px-5 py-3 text-right">操作</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#29292e]">
+                    {keys.map((k) => (
+                      <tr key={k.keyId} className="hover:bg-[#232327]/60">
+                        <td className="px-5 py-3.5">
+                          <div className="font-semibold text-[#ececee]">
+                            {k.companyName}
+                          </div>
+                          <div className="font-mono text-[11px] text-[#82828b]">
+                            {k.email} · {k.tenantId}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 font-mono text-[#ceff00]">
+                          {k.keyPreview}
+                        </td>
+                        <td className="px-4 py-3.5 text-[#a0a0a8]">
+                          {PLATFORM_LABELS[k.platform] || k.platform} · {k.storeCount}店
+                        </td>
+                        <td className="px-4 py-3.5 font-mono text-[11px] text-[#82828b]">
+                          {k.lastLoginAt
+                            ? k.lastLoginAt.slice(0, 16).replace("T", " ")
+                            : "尚未登录"}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          {k.status === "active" ? (
+                            <span className="inline-flex items-center gap-1 text-[#4ade80]">
+                              <ShieldCheck className="h-3.5 w-3.5" />
+                              生效中
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-[#ef4444]">
+                              <ShieldAlert className="h-3.5 w-3.5" />
+                              已停用
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-5 py-3.5 text-right">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleKeyStatus(k)}
+                            className="gd-btn-secondary px-3 py-1.5 text-xs"
+                          >
+                            {k.status === "active" ? "立即停用" : "恢复生效"}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        )}
+
+        {/* Tab 3: Global LLM & SMTP Test */}
+        {activeTab === "system" && (
+          <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
+            <form onSubmit={handleSaveGlobalLlm} className="gd-card p-6">
+              <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#ceff00]">
+                GLOBAL LLM CREDENTIALS
+              </div>
+              <h2 className="mt-1 text-base font-semibold text-[#ececee]">
+                全局大模型配置（仅管理员可改）
+              </h2>
+              <p className="mt-1 text-xs text-[#a0a0a8]">
+                当前状态：
+                {llmSettings?.hasServerApiKey
+                  ? `已托管密钥 ${llmSettings.maskedApiKey}`
+                  : llmSettings?.hasEnvApiKey
+                  ? "使用服务器环境变量密钥"
+                  : "未配置（将自动降级为本地气象模型）"}
+              </p>
+
+              <div className="mt-4 space-y-3.5">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="mb-1 block text-xs text-[#a0a0a8]">协议</label>
+                    <select
+                      value={llmProtocol}
+                      onChange={(e) =>
+                        setLlmProtocol(e.target.value as "openai" | "anthropic")
+                      }
+                      className="gd-input h-10 w-full px-3 text-xs"
+                    >
+                      <option value="openai">OpenAI 兼容</option>
+                      <option value="anthropic">Anthropic</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs text-[#a0a0a8]">模型名称</label>
+                    <input
+                      type="text"
+                      value={llmModel}
+                      onChange={(e) => setLlmModel(e.target.value)}
+                      className="gd-input h-10 w-full px-3 font-mono text-xs"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs text-[#a0a0a8]">Base URL</label>
+                  <input
+                    type="text"
+                    value={llmBaseUrl}
+                    onChange={(e) => setLlmBaseUrl(e.target.value)}
+                    className="gd-input h-10 w-full px-3 font-mono text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs text-[#a0a0a8]">
+                    更新 API Key（留空则保持原有密钥不变）
+                  </label>
+                  <input
+                    type="password"
+                    value={llmApiKey}
+                    onChange={(e) => setLlmApiKey(e.target.value)}
+                    placeholder="sk-..."
+                    className="gd-input h-10 w-full px-3 font-mono text-xs"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={savingLlm}
+                  className="gd-btn-primary h-10 w-full text-xs"
+                >
+                  {savingLlm ? "保存中…" : "保存全局模型配置"}
+                </button>
+              </div>
+            </form>
+
+            <form onSubmit={handleSendTestEmail} className="gd-card p-6">
+              <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#ceff00]">
+                SMTP EMAIL DELIVERY
+              </div>
+              <h2 className="mt-1 text-base font-semibold text-[#ececee]">
+                发信服务状态与测试
+              </h2>
+              <div className="mt-3 rounded-[8px] border border-[#29292e] bg-[#161618] p-4 font-mono text-xs text-[#a0a0a8]">
+                <div>STATUS: {smtp.configured ? "CONFIGURED" : "NOT CONFIGURED"}</div>
+                <div className="mt-1">HOST: {smtp.host || "-"}:{smtp.port}</div>
+                <div className="mt-1">FROM: {smtp.from || "-"}</div>
+              </div>
+              <p className="mt-3 text-xs text-[#82828b]">
+                在服务器 `.env.local` 中配置 `SMTP_HOST / SMTP_PORT / SMTP_USER / SMTP_PASS / APP_PUBLIC_URL` 后重启即可自动发信。
+              </p>
+              <div className="mt-4 flex gap-2">
+                <input
+                  type="email"
+                  required
+                  value={testEmailTo}
+                  onChange={(e) => setTestEmailTo(e.target.value)}
+                  placeholder="输入你的邮箱测试发信"
+                  className="gd-input h-10 flex-1 px-3 text-xs"
+                />
+                <button
+                  type="submit"
+                  disabled={testingEmail}
+                  className="gd-btn-secondary inline-flex h-10 items-center gap-1.5 px-4 text-xs"
+                >
+                  {testingEmail ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Send className="h-3.5 w-3.5" />
+                  )}
+                  发送测试
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+      </main>
+
+      {/* One-time Plaintext Key Modal */}
+      {issuedModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+          <div className="gd-card-featured w-full max-w-md p-6">
+            <div className="flex items-center justify-between">
+              <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#ceff00]">
+                ACCESS KEY ISSUED
+              </div>
+              <button
+                type="button"
+                onClick={() => setIssuedModal(null)}
+                className="flex h-7 w-7 items-center justify-center rounded bg-[#26262a] text-[#a0a0a8] hover:text-[#ececee]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <h3 className="mt-2 text-lg font-semibold text-[#ececee]">
+              {issuedModal.companyName} · 专属密钥已生成
+            </h3>
+            <p className="mt-1 text-xs text-[#a0a0a8]">
+              明文密钥仅展示这一次，请确认客户已收到邮件或复制留存。
+            </p>
+
+            <div className="mt-4 flex items-center justify-between rounded-[8px] border border-[#29292e] bg-[#161618] px-4 py-3">
+              <span className="font-mono text-lg font-bold tracking-wider text-[#ceff00]">
+                {issuedModal.plaintextKey}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard.writeText(
+                    `【鲜算补货】${issuedModal.companyName} 试用访问密钥：${issuedModal.plaintextKey}，登录地址：${window.location.origin}/login`
+                  );
+                  setCopied(true);
+                }}
+                className="gd-btn-secondary inline-flex items-center gap-1 px-2.5 py-1.5 text-xs"
+              >
+                {copied ? <Check className="h-3.5 w-3.5 text-[#22c55e]" /> : <Copy className="h-3.5 w-3.5" />}
+                {copied ? "已复制" : "复制"}
+              </button>
+            </div>
+
+            <div
+              className={`mt-4 rounded-[8px] border px-3.5 py-2.5 text-xs ${
+                issuedModal.emailSent
+                  ? "border-[#22c55e]/40 bg-[#22c55e]/10 text-[#86efac]"
+                  : "border-[#f59e0b]/40 bg-[#f59e0b]/10 text-[#fcd34d]"
+              }`}
+            >
+              {issuedModal.emailSent
+                ? `已自动发送邮件至 ${issuedModal.email}`
+                : `邮件未自动送达：${issuedModal.emailError || "未配置 SMTP"}（请点击上方「复制」手动发给客户）`}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setIssuedModal(null)}
+              className="gd-btn-primary mt-5 h-10 w-full text-xs"
+            >
+              完成
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
