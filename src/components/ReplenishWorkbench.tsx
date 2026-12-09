@@ -63,6 +63,7 @@ import {
   ShieldCheck,
   Sparkles,
   Store,
+  Trash2,
   Upload,
   X,
 } from "lucide-react";
@@ -1020,6 +1021,55 @@ export function ReplenishWorkbench() {
     }
   };
 
+  const handleDeleteWarehouse = async () => {
+    if (sessionRole === "demo" || !activeWarehouseId) return;
+    if (warehouses.length <= 1) {
+      showToast("至少需保留 1 个仓库，无法删除", true);
+      return;
+    }
+    const currentWh = warehouses.find((w) => w.id === activeWarehouseId);
+    const ok = window.confirm(
+      `确认删除仓库「${currentWh?.name || state.storeName}」及其全部 SKU 与流水数据吗？此操作不可撤销。`
+    );
+    if (!ok) return;
+
+    setSwitchingWarehouse(true);
+    try {
+      const res = await fetch(`/api/tenant/warehouses/${activeWarehouseId}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || "删除仓库失败", true);
+        return;
+      }
+      const nextList: WarehouseMeta[] = data.meta?.warehouses || [];
+      setWarehouses(nextList);
+      if (nextList.length > 0) {
+        const nextId = nextList[0].id;
+        const stRes = await fetch(`/api/tenant/warehouses/${nextId}`, {
+          cache: "no-store",
+        });
+        if (stRes.ok) {
+          const stData = await stRes.json();
+          if (stData?.state) {
+            skipNextServerSaveRef.current = true;
+            setActiveWarehouseId(nextId);
+            setState(stData.state);
+            setWorkflow(null);
+            setAiComparison(null);
+            setPage(1);
+          }
+        }
+      }
+      showToast(`已删除仓库「${currentWh?.name || ""}」`);
+    } catch {
+      showToast("删除仓库请求异常", true);
+    } finally {
+      setSwitchingWarehouse(false);
+    }
+  };
+
   const handleImportExcelBatches = async (payload: ImportedWarehousePayload) => {
     if (sessionRole !== "demo" && activeWarehouseId) {
       const res = await fetch(`/api/tenant/warehouses/${activeWarehouseId}/import`, {
@@ -1254,14 +1304,28 @@ export function ReplenishWorkbench() {
               <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#82828b]">
                 WAREHOUSE ({warehouses.length}/30)
               </span>
-              <button
-                type="button"
-                onClick={handleCreateWarehouse}
-                className="inline-flex items-center gap-0.5 text-[11px] font-medium text-[#ceff00] hover:underline"
-              >
-                <Plus className="h-3 w-3" />
-                新建仓
-              </button>
+              <div className="flex items-center gap-2">
+                {warehouses.length > 1 && (
+                  <button
+                    type="button"
+                    disabled={switchingWarehouse}
+                    onClick={handleDeleteWarehouse}
+                    title="删除当前选中的仓库"
+                    className="inline-flex items-center gap-0.5 text-[11px] text-[#82828b] transition hover:text-[#ef4444] disabled:opacity-40"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                    删除
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleCreateWarehouse}
+                  className="inline-flex items-center gap-0.5 text-[11px] font-medium text-[#ceff00] hover:underline"
+                >
+                  <Plus className="h-3 w-3" />
+                  新建仓
+                </button>
+              </div>
             </div>
             <DarkSelect
               value={activeWarehouseId}
