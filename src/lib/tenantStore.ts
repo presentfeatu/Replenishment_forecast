@@ -132,20 +132,39 @@ export function createWarehouse(
 
 export function deleteWarehouse(tenantId: string, warehouseId: string): TenantMeta {
   const meta = getOrInitTenantMeta(tenantId);
-  if (meta.warehouses.length <= 1) {
-    throw new Error("至少需保留 1 个仓库");
-  }
   const nextWarehouses = meta.warehouses.filter((w) => w.id !== warehouseId);
   if (nextWarehouses.length === meta.warehouses.length) {
     throw new Error("仓库不存在");
   }
-  meta.warehouses = nextWarehouses;
-  meta.updatedAt = new Date().toISOString();
-  atomicWriteJson(getTenantMetaPath(tenantId), meta);
+
   const whPath = getWarehousePath(tenantId, warehouseId);
   if (fs.existsSync(whPath)) {
     fs.unlinkSync(whPath);
   }
+
+  const now = new Date().toISOString();
+  // 如果删除的是最后一个仓库，自动初始化一个干净的空「默认主仓」回到初始引导页
+  if (nextWarehouses.length === 0) {
+    const freshId = `wh_${crypto.randomBytes(4).toString("hex")}`;
+    const freshWh: WarehouseMeta = {
+      id: freshId,
+      name: "默认主仓",
+      cityKey: "haikou",
+      platformPreset: "qianniuhua",
+      skuCount: 0,
+      updatedAt: now,
+    };
+    atomicWriteJson(
+      getWarehousePath(tenantId, freshId),
+      createEmptyStoreState(freshWh.name)
+    );
+    meta.warehouses = [freshWh];
+  } else {
+    meta.warehouses = nextWarehouses;
+  }
+
+  meta.updatedAt = now;
+  atomicWriteJson(getTenantMetaPath(tenantId), meta);
   return meta;
 }
 

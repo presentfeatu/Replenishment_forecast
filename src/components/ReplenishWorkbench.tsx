@@ -1053,10 +1053,6 @@ export function ReplenishWorkbench() {
 
   const handleDeleteWarehouse = () => {
     if (sessionRole === "demo" || !activeWarehouseId) return;
-    if (warehouses.length <= 1) {
-      showToast("至少需保留 1 个仓库，无法删除", true);
-      return;
-    }
     const currentWh = warehouses.find((w) => w.id === activeWarehouseId);
     if (!currentWh) return;
     setDeleteConfirmInput("");
@@ -1345,7 +1341,7 @@ export function ReplenishWorkbench() {
                 WAREHOUSE ({warehouses.length}/30)
               </span>
               <div className="flex items-center gap-2">
-                {warehouses.length > 1 && (
+                {warehouses.length >= 1 && (
                   <button
                     type="button"
                     disabled={switchingWarehouse}
