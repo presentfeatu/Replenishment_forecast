@@ -123,6 +123,8 @@ export function ReplenishWorkbench() {
   const [warehouses, setWarehouses] = useState<WarehouseMeta[]>([]);
   const [activeWarehouseId, setActiveWarehouseId] = useState<string>("");
   const [switchingWarehouse, setSwitchingWarehouse] = useState<boolean>(false);
+  const [deleteTargetWh, setDeleteTargetWh] = useState<WarehouseMeta | null>(null);
+  const [deleteConfirmInput, setDeleteConfirmInput] = useState<string>("");
   const skipNextServerSaveRef = useRef<boolean>(true);
 
   // 左侧任务栏折叠与移动端抽屉状态
@@ -1021,21 +1023,29 @@ export function ReplenishWorkbench() {
     }
   };
 
-  const handleDeleteWarehouse = async () => {
+  const handleDeleteWarehouse = () => {
     if (sessionRole === "demo" || !activeWarehouseId) return;
     if (warehouses.length <= 1) {
       showToast("至少需保留 1 个仓库，无法删除", true);
       return;
     }
     const currentWh = warehouses.find((w) => w.id === activeWarehouseId);
-    const ok = window.confirm(
-      `确认删除仓库「${currentWh?.name || state.storeName}」及其全部 SKU 与流水数据吗？此操作不可撤销。`
-    );
-    if (!ok) return;
+    if (!currentWh) return;
+    setDeleteConfirmInput("");
+    setDeleteTargetWh(currentWh);
+  };
 
+  const handleConfirmDeleteWarehouse = async () => {
+    if (!deleteTargetWh) return;
+    if (deleteConfirmInput.trim() !== deleteTargetWh.name.trim()) {
+      showToast("输入的仓库名称不匹配，请核对后再删除", true);
+      return;
+    }
+
+    const target = deleteTargetWh;
     setSwitchingWarehouse(true);
     try {
-      const res = await fetch(`/api/tenant/warehouses/${activeWarehouseId}`, {
+      const res = await fetch(`/api/tenant/warehouses/${target.id}`, {
         method: "DELETE",
       });
       const data = await res.json();
@@ -1043,6 +1053,8 @@ export function ReplenishWorkbench() {
         showToast(data.error || "删除仓库失败", true);
         return;
       }
+      setDeleteTargetWh(null);
+      setDeleteConfirmInput("");
       const nextList: WarehouseMeta[] = data.meta?.warehouses || [];
       setWarehouses(nextList);
       if (nextList.length > 0) {
@@ -1062,7 +1074,7 @@ export function ReplenishWorkbench() {
           }
         }
       }
-      showToast(`已删除仓库「${currentWh?.name || ""}」`);
+      showToast(`已永久删除仓库「${target.name}」`);
     } catch {
       showToast("删除仓库请求异常", true);
     } finally {
@@ -2491,6 +2503,76 @@ export function ReplenishWorkbench() {
         onImportExcelBatches={handleImportExcelBatches}
         onAppendSales={handleAppendSales}
       />
+
+      {deleteTargetWh && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-[12px] border border-[#ef4444]/40 bg-[#1d1d20] p-6">
+            <div className="flex items-center justify-between">
+              <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#f87171]">
+                DANGER ZONE // DELETE WAREHOUSE
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setDeleteTargetWh(null);
+                  setDeleteConfirmInput("");
+                }}
+                className="flex h-7 w-7 items-center justify-center rounded bg-[#26262a] text-[#a0a0a8] hover:text-[#ececee]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <h3 className="mt-2 text-base font-semibold text-[#ececee]">
+              确认永久删除仓库？
+            </h3>
+            <p className="mt-1.5 text-xs leading-relaxed text-[#a0a0a8]">
+              该操作将永久清空此仓库下的全部商品档案（{deleteTargetWh.skuCount} SKU）、历史销售流水与订货单记录，且无法恢复。
+            </p>
+
+            <div className="mt-4 rounded-[8px] border border-[#29292e] bg-[#161618] px-3.5 py-2.5 text-xs text-[#a0a0a8]">
+              请完整输入仓库名称以确认删除：
+              <div className="mt-1 font-mono font-semibold text-[#ececee] select-all">
+                {deleteTargetWh.name}
+              </div>
+            </div>
+
+            <input
+              type="text"
+              autoFocus
+              value={deleteConfirmInput}
+              onChange={(e) => setDeleteConfirmInput(e.target.value)}
+              placeholder={`输入「${deleteTargetWh.name}」确认`}
+              className="gd-input mt-3 h-10 w-full px-3 text-xs focus:border-[#ef4444]"
+            />
+
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setDeleteTargetWh(null);
+                  setDeleteConfirmInput("");
+                }}
+                className="gd-btn-secondary px-4 py-2 text-xs"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                disabled={
+                  switchingWarehouse ||
+                  deleteConfirmInput.trim() !== deleteTargetWh.name.trim()
+                }
+                onClick={() => void handleConfirmDeleteWarehouse()}
+                className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#ef4444] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#dc2626] disabled:cursor-not-allowed disabled:opacity-35"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                {switchingWarehouse ? "正在删除…" : "确认永久删除"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
