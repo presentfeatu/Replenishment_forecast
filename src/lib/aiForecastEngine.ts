@@ -17,6 +17,54 @@ function round2(val: number): number {
   return Math.round(val * 100) / 100;
 }
 
+export const AI_MAX_SKU_CONTEXT = 40;
+
+const RISK_PRIORITY_SCORE: Record<string, number> = {
+  stockout_critical: 4,
+  stockout_warning: 3,
+  expiry_risk: 2,
+  in_transit_protected: 1,
+  healthy: 0,
+};
+
+/**
+ * 面向 3,000–5,000 SKU 大仓的 AI 上下文预算器：
+ * 优先挑选断货红警、断货预警、临期风险与高价值 A 类 SKU（默认 Top 40）送入模型推理。
+ */
+export function selectTopPrioritySkus(
+  results: ReplenishmentResult[],
+  limit: number = AI_MAX_SKU_CONTEXT
+): ReplenishmentResult[] {
+  if (results.length <= limit) return results;
+  return [...results]
+    .sort((a, b) => {
+      const riskDiff =
+        (RISK_PRIORITY_SCORE[b.riskLevel] ?? 0) -
+        (RISK_PRIORITY_SCORE[a.riskLevel] ?? 0);
+      if (riskDiff !== 0) return riskDiff;
+      const abcDiff = (b.abcClass === "A" ? 1 : 0) - (a.abcClass === "A" ? 1 : 0);
+      if (abcDiff !== 0) return abcDiff;
+      return b.estimatedOrderCost - a.estimatedOrderCost;
+    })
+    .slice(0, limit);
+}
+
+function buildFormulaPassthroughRow(r: ReplenishmentResult): SkuAiForecast {
+  return {
+    skuCode: r.skuCode,
+    formulaDailyDemand: r.predictedDailyDemand,
+    formulaCases: r.suggestedCases,
+    aiPredictedDailyDemand: r.predictedDailyDemand,
+    aiSuggestedCases: r.suggestedCases,
+    aiSuggestedUnits: r.suggestedUnits,
+    aiOrderCost: r.estimatedOrderCost,
+    deltaDaily: 0,
+    deltaCases: 0,
+    confidence: "中",
+    reasoning: "长尾 SKU 沿用确定性银豹公式基线（Top 40 核心品由 AI 精算）。",
+  };
+}
+
 function computeAiForecastRow(
   formulaRow: ReplenishmentResult,
   aiPredictedDailyRaw: number,
@@ -119,8 +167,16 @@ function buildWeatherFallbackForecast(
   const isRainy = precipProb >= 55 || /雨/.test(weather.currentCondition);
   const isHot = temp >= 27;
   const isCool = temp <= 19;
+  const topPrioritySet = new Set(
+    selectTopPrioritySkus(formulaSummary.results, AI_MAX_SKU_CONTEXT).map((r) =>
+      r.skuCode.toUpperCase()
+    )
+  );
 
   const rows: SkuAiForecast[] = formulaSummary.results.map((r) => {
+    if (!topPrioritySet.has(r.skuCode.toUpperCase())) {
+      return buildFormulaPassthroughRow(r);
+    }
     let multiplier = 1.0;
     const reasons: string[] = [];
 
@@ -194,7 +250,12 @@ export async function runAiWeatherForecast(
   }
 
   try {
-    const skuContext = formulaSummary.results.map((r) => ({
+    const prioritySkus = selectTopPrioritySkus(
+      formulaSummary.results,
+      AI_MAX_SKU_CONTEXT
+    );
+    const prioritySet = new Set(prioritySkus.map((r) => r.skuCode.toUpperCase()));
+    const skuContext = prioritySkus.map((r) => ({
       skuCode: r.skuCode,
       name: r.name,
       category: r.category,
@@ -264,6 +325,9 @@ export async function runAiWeatherForecast(
     );
 
     const rows: SkuAiForecast[] = formulaSummary.results.map((r) => {
+      if (!prioritySet.has(r.skuCode.toUpperCase())) {
+        return buildFormulaPassthroughRow(r);
+      }
       const hit = aiMap.get(r.skuCode.toUpperCase());
       if (hit && Number.isFinite(Number(hit.aiPredictedDailyDemand))) {
         const conf =
@@ -275,12 +339,7 @@ export async function runAiWeatherForecast(
           hit.reasoning || "结合当日真实天气与历史动销特征推理得出。"
         );
       }
-      return computeAiForecastRow(
-        r,
-        r.predictedDailyDemand,
-        "中",
-        "模型未对该长尾品做额外偏移，沿用参考基线。"
-      );
+      return buildFormulaPassthroughRow(r);
     });
 
     return summarizeComparison(

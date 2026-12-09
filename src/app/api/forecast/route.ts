@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createD03InitialState } from "@/data/d03Seed";
+import { getVerifiedApiSession } from "@/lib/accessKeysStore";
 import { runAiWeatherForecast } from "@/lib/aiForecastEngine";
 import { LlmProtocol } from "@/lib/llmClient";
 import { runReplenishmentEngine } from "@/lib/replenishmentEngine";
 import { readServerSettings } from "@/lib/serverSettings";
+import { readWarehouseState } from "@/lib/tenantStore";
 import { fetchRealWeather } from "@/lib/weatherService";
 import {
   CopilotOverride,
@@ -15,6 +17,7 @@ import {
 export async function POST(request: NextRequest) {
   try {
     const body = (await request.json()) as {
+      warehouseId?: string;
       state?: StoreState;
       scenario?: ScenarioKey;
       horizonDays?: number;
@@ -26,10 +29,17 @@ export async function POST(request: NextRequest) {
       model?: string;
     };
 
-    const state =
-      body.state && Array.isArray(body.state.skus)
-        ? body.state
-        : createD03InitialState();
+    const session = await getVerifiedApiSession(request);
+    let state: StoreState | null = null;
+    if (body.warehouseId && session && session.role !== "demo") {
+      state = readWarehouseState(session.tenantId, body.warehouseId);
+    }
+    if (!state) {
+      state =
+        body.state && Array.isArray(body.state.skus)
+          ? body.state
+          : createD03InitialState();
+    }
 
     const weather = body.weather || (await fetchRealWeather(body.cityKey || "haikou"));
     const scenario = body.scenario || weather.mappedScenario;
@@ -55,7 +65,6 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       weather,
-      formulaSummary,
       comparison,
     });
   } catch (err) {

@@ -316,8 +316,22 @@ export async function runDeepSeekMultiAgentWorkflow(
           inTransitBlockedCount: summary.inTransitBlockedCount,
           inTransitSavedCost: summary.inTransitSavedCost,
         },
-        wasteHistory: state.wastes,
-        skus: effective.items,
+        wasteHistory: state.wastes.slice(0, 30),
+        totalSkuCount: effective.items.length,
+        skus: [...effective.items]
+          .sort((a, b) => {
+            const scoreA =
+              (a.isStockoutRisk ? 4 : 0) +
+              (a.isExpiryRisk ? 2 : 0) +
+              (a.abc === "A" ? 1 : 0);
+            const scoreB =
+              (b.isStockoutRisk ? 4 : 0) +
+              (b.isExpiryRisk ? 2 : 0) +
+              (b.abc === "A" ? 1 : 0);
+            if (scoreB !== scoreA) return scoreB - scoreA;
+            return b.orderCost - a.orderCost;
+          })
+          .slice(0, 40),
       }),
     });
     const d1 = Date.now() - t1;
@@ -359,9 +373,10 @@ export async function runDeepSeekMultiAgentWorkflow(
       userPrompt: JSON.stringify({
         realWeatherSummary: effective.weatherSummary,
         agent1ExecutiveSummary: agent1Data.executiveSummary,
-        clearanceCandidates,
+        clearanceCandidates: clearanceCandidates.slice(0, 20),
         highFreqBundleItems: effective.items
           .filter((r) => r.abc === "A")
+          .slice(0, 15)
           .map((r) => ({ skuCode: r.skuCode, name: r.name })),
       }),
     });

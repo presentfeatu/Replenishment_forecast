@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createD03InitialState } from "@/data/d03Seed";
+import { getVerifiedApiSession } from "@/lib/accessKeysStore";
 import { runAiWeatherForecast } from "@/lib/aiForecastEngine";
 import { runDeepSeekMultiAgentWorkflow } from "@/lib/deepseekAgents";
 import { LlmProtocol } from "@/lib/llmClient";
 import { runReplenishmentEngine } from "@/lib/replenishmentEngine";
 import { readServerSettings } from "@/lib/serverSettings";
+import { readWarehouseState } from "@/lib/tenantStore";
 import { fetchRealWeather } from "@/lib/weatherService";
 import {
   AiForecastComparisonResult,
@@ -17,6 +19,7 @@ import {
 export async function POST(request: NextRequest) {
   try {
     const body = (await request.json()) as {
+      warehouseId?: string;
       state?: StoreState;
       scenario?: ScenarioKey;
       horizonDays?: number;
@@ -29,10 +32,18 @@ export async function POST(request: NextRequest) {
       model?: string;
     };
 
-    const state =
-      body.state && Array.isArray(body.state.skus)
-        ? body.state
-        : createD03InitialState();
+    const session = await getVerifiedApiSession(request);
+    let state: StoreState | null = null;
+    if (body.warehouseId && session && session.role !== "demo") {
+      state = readWarehouseState(session.tenantId, body.warehouseId);
+    }
+    if (!state) {
+      state =
+        body.state && Array.isArray(body.state.skus)
+          ? body.state
+          : createD03InitialState();
+    }
+
     const scenario = body.scenario || "sunny_weekend";
     const horizonDays = body.horizonDays || 1;
     const headerKey =
@@ -51,7 +62,6 @@ export async function POST(request: NextRequest) {
       overrides: body.overrides || [],
     });
 
-    // 若调用方尚未传入 AI 预测数据，自动先基于当日真实天气跑一遍 AI 预测，确保多 Agent 始终以 AI 数据为主口径
     let resolvedAiComparison = body.aiComparison ?? null;
     if (!resolvedAiComparison) {
       const weather = body.weather || (await fetchRealWeather(body.cityKey || "haikou"));
@@ -72,7 +82,6 @@ export async function POST(request: NextRequest) {
     });
 
     return NextResponse.json({
-      summary,
       aiComparison: resolvedAiComparison,
       workflow,
       hasEnvApiKey: Boolean(

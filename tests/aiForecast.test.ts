@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createD03InitialState } from "../src/data/d03Seed.ts";
-import { runAiWeatherForecast } from "../src/lib/aiForecastEngine.ts";
+import {
+  runAiWeatherForecast,
+  selectTopPrioritySkus,
+} from "../src/lib/aiForecastEngine.ts";
 import { runReplenishmentEngine } from "../src/lib/replenishmentEngine.ts";
 import {
   decodeWmoWeatherCode,
@@ -67,6 +70,87 @@ test("AI 气象预测与银豹公式基线对比：输出全店 12 SKU 且差值
     );
     const cola = result.bySku["SKU-1002"];
     assert.ok(cola.aiPredictedDailyDemand > cola.formulaDailyDemand, "31℃ 高温下可乐 AI 预测应高于公式参考");
+  } finally {
+    if (prevLlm !== undefined) process.env.LLM_API_KEY = prevLlm;
+    if (prevDs !== undefined) process.env.DEEPSEEK_API_KEY = prevDs;
+  }
+});
+
+test("超过 40 个 SKU 时仅对 Top 40 高风险/核心品预算模型推理，长尾沿用银豹公式且总箱数精确", async () => {
+  const prevLlm = process.env.LLM_API_KEY;
+  const prevDs = process.env.DEEPSEEK_API_KEY;
+  delete process.env.LLM_API_KEY;
+  delete process.env.DEEPSEEK_API_KEY;
+  try {
+    const base = createD03InitialState();
+    const skus = Array.from({ length: 100 }, (_, i) => ({
+      ...base.skus[i % base.skus.length],
+      skuCode: `BIG-${String(i + 1).padStart(3, "0")}`,
+      name: `大仓商品-${i + 1}`,
+      onHandQty: i < 10 ? 1 : 25,
+      inTransitQty: 0,
+    }));
+    const sales = skus.map((s) => ({
+      id: `s-${s.skuCode}`,
+      date: "2026-12-08",
+      weekday: "周二",
+      weather: "多云",
+      skuCode: s.skuCode,
+      skuName: s.name,
+      qty: 12,
+      revenue: 60,
+    }));
+    const bigState = { ...base, skus, sales, wastes: [] };
+    const formulaSummary = runReplenishmentEngine(bigState, {
+      scenario: "normal_weekday",
+      horizonDays: 1,
+    });
+
+    const top40 = selectTopPrioritySkus(formulaSummary.results, 40);
+    assert.equal(top40.length, 40);
+    const top40Set = new Set(top40.map((r) => r.skuCode));
+
+    const weather: RealWeatherData = {
+      city: "海口",
+      cityKey: "haikou",
+      latitude: 20.04,
+      longitude: 110.2,
+      fetchedAt: "2026-12-09T08:00:00+08:00",
+      source: "open_meteo_live",
+      currentTemp: 31,
+      currentHumidity: 70,
+      currentCondition: "晴朗",
+      todayDate: "2026-12-09",
+      todayWeekday: "周三",
+      isTodayWeekend: false,
+      mappedScenario: "normal_weekday",
+      daily: [
+        {
+          date: "2026-12-09",
+          weekday: "周三",
+          isWeekend: false,
+          weatherCode: 0,
+          condition: "晴朗",
+          tempMax: 32,
+          tempMin: 24,
+          precipitationMm: 0,
+          precipProb: 10,
+        },
+      ],
+    };
+
+    const result = await runAiWeatherForecast(bigState, formulaSummary, weather);
+    assert.equal(Object.keys(result.bySku).length, 100);
+    assert.equal(result.deltaCases, result.aiTotalCases - result.formulaTotalCases);
+
+    // 非 Top 40 的长尾 SKU 必须严格沿用银豹公式（deltaCases === 0）
+    for (const r of formulaSummary.results) {
+      if (!top40Set.has(r.skuCode)) {
+        const aiRow = result.bySku[r.skuCode];
+        assert.equal(aiRow.aiSuggestedCases, r.suggestedCases);
+        assert.equal(aiRow.deltaCases, 0);
+      }
+    }
   } finally {
     if (prevLlm !== undefined) process.env.LLM_API_KEY = prevLlm;
     if (prevDs !== undefined) process.env.DEEPSEEK_API_KEY = prevDs;

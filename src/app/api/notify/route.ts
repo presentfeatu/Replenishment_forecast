@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getVerifiedApiSession } from "@/lib/accessKeysStore";
 import { buildFeishuCardPayload } from "@/lib/notifyFormatter";
 import { readServerSettings } from "@/lib/serverSettings";
+import { getOrInitTenantMeta } from "@/lib/tenantStore";
 
 export async function POST(request: NextRequest) {
   try {
@@ -10,9 +12,16 @@ export async function POST(request: NextRequest) {
       markdown: string;
     };
 
+    const session = await getVerifiedApiSession(request);
+    let tenantWebhook = "";
+    if (session && session.role !== "demo") {
+      tenantWebhook = getOrInitTenantMeta(session.tenantId).webhookUrl || "";
+    }
+
     const serverSettings = readServerSettings();
     const targetUrl = (
       body.webhookUrl ||
+      tenantWebhook ||
       serverSettings?.webhookUrl ||
       process.env.NOTIFY_WEBHOOK_URL ||
       ""
@@ -49,7 +58,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 校验飞书/企微业务错误码（HTTP 200 但 code/errcode 非 0）
     try {
       const respJson = (await res.json()) as {
         code?: number;
@@ -70,7 +78,7 @@ export async function POST(request: NextRequest) {
         );
       }
     } catch {
-      // 非 JSON 响应忽略
+      // ignore non-json
     }
 
     return NextResponse.json({
