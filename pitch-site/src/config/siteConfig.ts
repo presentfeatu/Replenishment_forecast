@@ -45,7 +45,7 @@ export const SITE_CONFIG = {
   pricing: {
     pilotWeeks: 4,
     singleStoreMonthly: 299, // 单店/单仓标准 SaaS 版（¥/店/月；首批种子仓主可享早鸟 ¥199/月）
-    chainStoreMonthly: 499, // 区域连锁专业版（¥/店/月，含多店协同与专用模型周训）
+    chainStoreMonthly: 699, // 区域连锁专业版（¥/店/月，含多店协同与专用模型周训）
     chainThreshold: 10, // >= 10 家店自动按区域连锁专业版测算
     v2ComputeCostPerStore: 10, // V2 专用模型单店月算力成本上限（¥/店/月）
   },

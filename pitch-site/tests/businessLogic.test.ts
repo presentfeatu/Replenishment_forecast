@@ -37,9 +37,9 @@ test('calculateRoi switches to regional chain pricing at 10+ stores', () => {
     wasteReductionRate: 0.25,
   });
 
-  assert.equal(result.monthlyFeePerStore, 499);
+  assert.equal(result.monthlyFeePerStore, 699);
   assert.equal(result.tierName, '区域连锁专业版');
-  assert.equal(result.annualSaasCost, 20 * 499 * 12);
+  assert.equal(result.annualSaasCost, 20 * 699 * 12);
   assert.equal(result.annualNetProfitTotal, (16425 + 12264) * 20);
 });
 
