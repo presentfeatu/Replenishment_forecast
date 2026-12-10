@@ -1,5 +1,16 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Copy, Check, ChevronDown, Mail, Send, Building2, Briefcase, Sparkles } from 'lucide-react';
+import {
+  Copy,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  Mail,
+  Send,
+  Building2,
+  Briefcase,
+  Sparkles,
+  X,
+} from 'lucide-react';
 import { SITE_CONFIG } from '../config/siteConfig';
 import { buildMailtoUrl, formatLeadSummary, type LeadFormPayload } from '../lib/leadFormatter';
 import {
@@ -448,61 +459,101 @@ export function ContactSection({
                 <span>生成对接意向单并获取直联方式</span>
               </button>
             </form>
+          </div>
 
-            {generatedSummary && (
-              <div className="mt-6 rounded-[10px] border border-[#ceff00]/40 bg-[#161618] p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-mono text-xs font-semibold text-[#ceff00]">
-                    GENERATED // 规范对接意向单
-                  </span>
+          {generatedSummary && (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+              onClick={() => setGeneratedSummary(null)}
+            >
+              <div
+                className="w-full max-w-lg rounded-[16px] border border-[#29292e] bg-[#1d1d20] p-6 shadow-2xl"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-3">
+                    <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-[#ceff00]/35 bg-[#ceff00]/10 text-[#ceff00]">
+                      <CheckCircle2 className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <div className="font-mono text-[10px] uppercase tracking-wider text-[#ceff00]">
+                        SUBMITTED // 感谢提交
+                      </div>
+                      <h3 className="mt-0.5 text-lg font-semibold text-[#ececee]">
+                        感谢您的提交！我们已收到对接意向
+                      </h3>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setGeneratedSummary(null)}
+                    className="rounded-[8px] p-1.5 text-[#82828b] transition hover:bg-[#26262a] hover:text-[#ececee]"
+                    aria-label="关闭弹窗"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <div className="mt-3 text-xs leading-relaxed">
                   {endpointStatus === 'sending' && (
-                    <span className="font-mono text-[11px] text-[#a0a0a8]">正在提交至后台…</span>
+                    <span className="font-mono text-[#a0a0a8]">正在同步至 FreshCast 审核后台…</span>
                   )}
                   {endpointStatus === 'sent' && (
-                    <span className="font-mono text-[11px] text-[#22c55e]">
-                      {endpointNotice || '已提交至审核后台'}
+                    <span className="text-[#4ade80]">
+                      {endpointNotice || '已提交至 FreshCast 审核后台，工作人员将尽快与您联系。'}
                     </span>
                   )}
                   {endpointStatus === 'failed' && (
-                    <span className="font-mono text-[11px] text-[#f59e0b]">
-                      {endpointNotice || '自动推送未达，请直接复制发微信或发邮件'}
+                    <span className="text-[#fbbf24]">
+                      {endpointNotice || '在线同步暂未达，您可直接复制下方意向单发送微信或邮件。'}
                     </span>
                   )}
                 </div>
-                <pre className="mt-3 whitespace-pre-wrap rounded-[8px] border border-[#29292e] bg-[#1d1d20] p-3.5 font-mono text-xs leading-relaxed text-[#ececee]">
+
+                <pre className="mt-4 max-h-56 overflow-y-auto whitespace-pre-wrap rounded-[10px] border border-[#29292e] bg-[#161618] p-4 font-mono text-xs leading-relaxed text-[#ececee]">
                   {generatedSummary}
                 </pre>
-                <div className="mt-3 flex flex-wrap gap-2">
+
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => copyText('summary', generatedSummary)}
+                      className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#ceff00] px-4 py-2 text-xs font-semibold text-[#161618] hover:bg-[#d9ff33]"
+                    >
+                      {copiedKey === 'summary' ? (
+                        <>
+                          <Check className="h-3.5 w-3.5" />
+                          <span>已复制，直接发微信</span>
+                        </>
+                      ) : copyFailedKey === 'summary' ? (
+                        <span>请长按上方文本手动复制</span>
+                      ) : (
+                        <>
+                          <Copy className="h-3.5 w-3.5" />
+                          <span>复制意向单（发微信）</span>
+                        </>
+                      )}
+                    </button>
+                    <a
+                      href={mailtoHref}
+                      className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#29292e] bg-[#161618] px-3.5 py-2 text-xs font-medium text-[#ececee] hover:border-[#383840] hover:bg-[#232327]"
+                    >
+                      <Mail className="h-3.5 w-3.5 text-[#ceff00]" />
+                      <span>邮件发送</span>
+                    </a>
+                  </div>
                   <button
                     type="button"
-                    onClick={() => copyText('summary', generatedSummary)}
-                    className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#ceff00] px-4 py-2 text-xs font-semibold text-[#161618] hover:bg-[#d9ff33]"
+                    onClick={() => setGeneratedSummary(null)}
+                    className="rounded-[8px] px-3 py-2 text-xs text-[#82828b] transition hover:bg-[#26262a] hover:text-[#ececee]"
                   >
-                    {copiedKey === 'summary' ? (
-                      <>
-                        <Check className="h-3.5 w-3.5" />
-                        <span>已复制，直接粘贴发微信</span>
-                      </>
-                    ) : copyFailedKey === 'summary' ? (
-                      <span>浏览器禁止自动复制，请长按上方文本手动复制</span>
-                    ) : (
-                      <>
-                        <Copy className="h-3.5 w-3.5" />
-                        <span>一键复制意向单（发微信）</span>
-                      </>
-                    )}
+                    完成关闭
                   </button>
-                  <a
-                    href={mailtoHref}
-                    className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#29292e] bg-[#1d1d20] px-4 py-2 text-xs font-medium text-[#ececee] hover:border-[#383840] hover:bg-[#232327]"
-                  >
-                    <Mail className="h-3.5 w-3.5 text-[#ceff00]" />
-                    <span>一键唤起邮件发送</span>
-                  </a>
                 </div>
               </div>
-            )}
-          </div>
+            </div>
+          )}
 
           {/* 右侧：项目阶段、融资诉求与直联卡片 */}
           <div className="flex flex-col justify-between gap-4 lg:col-span-5">
