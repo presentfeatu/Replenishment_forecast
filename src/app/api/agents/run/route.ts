@@ -4,6 +4,7 @@ import { getVerifiedApiSession } from "@/lib/accessKeysStore";
 import { runAiWeatherForecast } from "@/lib/aiForecastEngine";
 import { runDeepSeekMultiAgentWorkflow } from "@/lib/deepseekAgents";
 import { LlmProtocol } from "@/lib/llmClient";
+import { consumeAiQuota } from "@/lib/quotaStore";
 import { runReplenishmentEngine } from "@/lib/replenishmentEngine";
 import { readServerSettings } from "@/lib/serverSettings";
 import { readWarehouseState } from "@/lib/tenantStore";
@@ -33,6 +34,13 @@ export async function POST(request: NextRequest) {
     };
 
     const session = await getVerifiedApiSession(request);
+    const quota = consumeAiQuota(session, "agents");
+    if (!quota.allowed) {
+      return NextResponse.json(
+        { error: quota.error, quota: quota.snapshot },
+        { status: 429 }
+      );
+    }
     let state: StoreState | null = null;
     if (body.warehouseId && session && session.role !== "demo") {
       state = readWarehouseState(session.tenantId, body.warehouseId);
@@ -84,6 +92,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       aiComparison: resolvedAiComparison,
       workflow,
+      quota: quota.snapshot,
       hasEnvApiKey: Boolean(
         process.env.LLM_API_KEY?.trim() || process.env.DEEPSEEK_API_KEY?.trim()
       ),

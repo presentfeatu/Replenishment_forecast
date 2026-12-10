@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getVerifiedApiSession } from "@/lib/accessKeysStore";
 import { runDeepSeekCopilot } from "@/lib/deepseekCopilot";
 import { LlmProtocol } from "@/lib/llmClient";
+import { consumeAiQuota } from "@/lib/quotaStore";
 import { runReplenishmentEngine } from "@/lib/replenishmentEngine";
 import { readServerSettings } from "@/lib/serverSettings";
 import { readWarehouseState } from "@/lib/tenantStore";
@@ -26,6 +27,13 @@ export async function POST(request: NextRequest) {
     }
 
     const session = await getVerifiedApiSession(request);
+    const quota = consumeAiQuota(session, "copilot");
+    if (!quota.allowed) {
+      return NextResponse.json(
+        { error: quota.error, quota: quota.snapshot },
+        { status: 429 }
+      );
+    }
     let state: StoreState | null = null;
     if (body.warehouseId && session && session.role !== "demo") {
       state = readWarehouseState(session.tenantId, body.warehouseId);
@@ -66,6 +74,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       proposal,
+      quota: quota.snapshot,
       beforeSummary: {
         totalCases: beforeSummary.totalCases,
         totalOrderCost: beforeSummary.totalOrderCost,

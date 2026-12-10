@@ -145,6 +145,12 @@ export function ReplenishWorkbench() {
   const [allowUpload, setAllowUpload] = useState<boolean>(false);
   const [uploadRequested, setUploadRequested] = useState<boolean>(false);
   const [requestingUpload, setRequestingUpload] = useState<boolean>(false);
+  const [aiQuota, setAiQuota] = useState<{
+    unlimited: boolean;
+    forecast: { used: number; limit: number; remaining: number };
+    agents: { used: number; limit: number; remaining: number };
+    copilot: { used: number; limit: number; remaining: number };
+  } | null>(null);
   const canUpload = sessionRole === "admin" || allowUpload;
   const [companyName, setCompanyName] = useState<string>("公共演示环境 (D03)");
   const [editingCompanyName, setEditingCompanyName] = useState<boolean>(false);
@@ -269,6 +275,7 @@ export function ReplenishWorkbench() {
           setSessionRole(role);
           setAllowUpload(role === "admin" || Boolean(sess.allowUpload));
           setUploadRequested(Boolean(sess.uploadRequested));
+          if (sess.aiQuota) setAiQuota(sess.aiQuota);
           if (sess.companyName) setCompanyName(sess.companyName);
 
           if (role === "demo") {
@@ -503,6 +510,7 @@ export function ReplenishWorkbench() {
           }),
         });
         const data = await res.json();
+        if (data.quota) setAiQuota(data.quota);
         if (!res.ok) {
           showToast(data.error || "AI 多 Agent 运行失败", true);
           return null;
@@ -603,6 +611,7 @@ export function ReplenishWorkbench() {
           }),
         });
         const data = await res.json();
+        if (data.quota) setAiQuota(data.quota);
         if (!res.ok) {
           showToast(data.error || "AI 真实气象预测失败", true);
           return;
@@ -1755,6 +1764,19 @@ export function ReplenishWorkbench() {
           )}
           {!collapsed && <span>{runningAgents ? "AI 店助巡检中…" : "让 AI 店助巡检全仓"}</span>}
         </button>
+        {!collapsed && aiQuota && !aiQuota.unlimited && (
+          <div className="mt-2.5 rounded-[8px] border border-[#29292e] bg-[#161618] px-3 py-2 font-mono text-[10px] text-[#82828b]">
+            <div className="flex items-center justify-between text-[#a0a0a8]">
+              <span>今日 AI 剩余次数</span>
+              <span>00:00 重置</span>
+            </div>
+            <div className="mt-1 flex items-center justify-between tabular-nums">
+              <span>预测 {aiQuota.forecast.remaining}/{aiQuota.forecast.limit}</span>
+              <span>巡检 {aiQuota.agents.remaining}/{aiQuota.agents.limit}</span>
+              <span>副驾 {aiQuota.copilot.remaining}/{aiQuota.copilot.limit}</span>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -51,6 +51,13 @@ interface AccessKeyItem {
   status: "active" | "revoked";
   allowUpload?: boolean;
   uploadRequestedAt?: string | null;
+  todayUsage?: {
+    date: string;
+    forecast: number;
+    agents: number;
+    copilot: number;
+    limits: { forecast: number; agents: number; copilot: number };
+  };
   expiresAt: string | null;
   createdAt: string;
   lastLoginAt: string | null;
@@ -321,6 +328,22 @@ export default function AdminPage() {
       }
     } catch {
       showToast("更新上传权限失败", true);
+    }
+  };
+
+  const handleResetDailyQuota = async (item: AccessKeyItem) => {
+    try {
+      const res = await fetch(`/api/admin/keys/${item.keyId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ resetQuota: true }),
+      });
+      if (res.ok) {
+        showToast(`已重置「${item.companyName}」今日 AI 体验次数`);
+        await fetchAll();
+      }
+    } catch {
+      showToast("重置额度失败", true);
     }
   };
 
@@ -770,6 +793,7 @@ export default function AdminPage() {
                       <th className="px-4 py-3">密钥预览</th>
                       <th className="px-4 py-3">系统 / 规模</th>
                       <th className="px-4 py-3">最后登录</th>
+                      <th className="px-4 py-3">今日 AI 次数</th>
                       <th className="px-4 py-3">自有上传</th>
                       <th className="px-4 py-3">状态</th>
                       <th className="px-5 py-3 text-right">操作</th>
@@ -796,6 +820,30 @@ export default function AdminPage() {
                           {k.lastLoginAt
                             ? k.lastLoginAt.slice(0, 16).replace("T", " ")
                             : "尚未登录"}
+                        </td>
+                        <td className="px-4 py-3.5 font-mono text-[11px] text-[#a0a0a8]">
+                          {k.todayUsage ? (
+                            <div className="flex flex-col items-start gap-1">
+                              <span className="tabular-nums">
+                                预测 {k.todayUsage.forecast}/{k.todayUsage.limits.forecast} · 巡检{" "}
+                                {k.todayUsage.agents}/{k.todayUsage.limits.agents} · 副驾{" "}
+                                {k.todayUsage.copilot}/{k.todayUsage.limits.copilot}
+                              </span>
+                              {(k.todayUsage.forecast > 0 ||
+                                k.todayUsage.agents > 0 ||
+                                k.todayUsage.copilot > 0) && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleResetDailyQuota(k)}
+                                  className="text-[10px] text-[#ceff00] underline-offset-2 hover:underline"
+                                >
+                                  重置今日次数
+                                </button>
+                              )}
+                            </div>
+                          ) : (
+                            "-"
+                          )}
                         </td>
                         <td className="px-4 py-3.5">
                           <div className="flex flex-col items-start gap-1">

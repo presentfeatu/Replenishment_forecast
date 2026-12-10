@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getVerifiedApiSession, listAccessKeys } from "@/lib/accessKeysStore";
 import { createAndDispatchAccessKey, isValidEmail } from "@/lib/adminService";
 import { getSmtpStatus } from "@/lib/mailer";
+import { getTenantUsageSummary } from "@/lib/quotaStore";
 
 export async function GET(request: NextRequest) {
   const session = await getVerifiedApiSession(request);
@@ -9,7 +10,10 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "仅管理员可访问" }, { status: 403 });
   }
   return NextResponse.json({
-    keys: listAccessKeys(),
+    keys: listAccessKeys().map((k) => ({
+      ...k,
+      todayUsage: getTenantUsageSummary(k.tenantId),
+    })),
     smtp: getSmtpStatus(),
   });
 }

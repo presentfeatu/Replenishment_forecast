@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAccessKeyById, getVerifiedApiSession } from "@/lib/accessKeysStore";
+import { getQuotaSnapshot } from "@/lib/quotaStore";
 
 export async function GET(request: NextRequest) {
   const session = await getVerifiedApiSession(request);
@@ -37,5 +38,6 @@ export async function GET(request: NextRequest) {
     platform,
     allowUpload,
     uploadRequested,
+    aiQuota: getQuotaSnapshot(session),
   });
 }

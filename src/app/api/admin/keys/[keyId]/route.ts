@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
+  getAccessKeyById,
   getVerifiedApiSession,
   setAccessKeyStatus,
   setAccessKeyUploadPermission,
 } from "@/lib/accessKeysStore";
+import { resetTenantDailyQuota } from "@/lib/quotaStore";
 
 export async function PATCH(
   request: NextRequest,
@@ -19,9 +21,19 @@ export async function PATCH(
     const body = (await request.json()) as {
       status?: "active" | "revoked";
       allowUpload?: boolean;
+      resetQuota?: boolean;
     };
 
     let updated = null;
+    if (body.resetQuota) {
+      const existing = getAccessKeyById(keyId);
+      if (!existing) {
+        return NextResponse.json({ error: "密钥不存在" }, { status: 404 });
+      }
+      resetTenantDailyQuota(existing.tenantId);
+      updated = existing;
+    }
+
     if (typeof body.allowUpload === "boolean") {
       updated = setAccessKeyUploadPermission(keyId, body.allowUpload);
       if (!updated) {
