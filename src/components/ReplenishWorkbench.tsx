@@ -2173,29 +2173,46 @@ export function ReplenishWorkbench() {
                   : null
               }
               middleSlot={
-                <div className="border-y border-[#29292e] py-2.5">
+                <div>
                   <button
                     type="button"
                     onClick={() => setShowAdvancedControls((v) => !v)}
-                    className="inline-flex items-center gap-2 text-xs text-[#a0a0a8] transition hover:text-[#ececee]"
+                    className={`flex w-full items-center justify-between gap-3 rounded-[10px] border px-3.5 py-2.5 text-left transition ${
+                      showAdvancedControls
+                        ? "border-[#ceff00]/60 bg-[#ceff00]/[0.08]"
+                        : "border-[#ceff00]/30 bg-[#ceff00]/[0.04] hover:border-[#ceff00]/55 hover:bg-[#ceff00]/[0.08]"
+                    }`}
                   >
-                    <SlidersHorizontal className="h-3.5 w-3.5 text-[#ceff00]" />
-                    <span>
-                      {showAdvancedControls
-                        ? "收起今日经营情景与特殊情况调参"
-                        : `今日经营情景：${SCENARIOS[scenario].shortLabel}（${
-                            scenarioMode === "auto" ? "跟随天气" : "手动指定"
-                          }）${
-                            overrides.length > 0
-                              ? ` · 已追加 ${overrides.length} 条特殊情况`
-                              : " · 点击调参台风/大促等特殊情况"
-                          }`}
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] bg-[#ceff00]/15 text-[#ceff00]">
+                        <SlidersHorizontal className="h-3.5 w-3.5" />
+                      </span>
+                      <span className="text-xs font-semibold text-[#ececee]">
+                        突发场景与情景调参
+                      </span>
+                      <span className="rounded-full border border-[#29292e] bg-[#161618] px-2 py-0.5 font-mono text-[11px] text-[#d4d4d8]">
+                        {SCENARIOS[scenario].shortLabel} ·{" "}
+                        {scenarioMode === "auto" ? "跟随天气" : "手动"}
+                      </span>
+                      {overrides.length > 0 ? (
+                        <span className="rounded-full border border-[#ceff00]/45 bg-[#ceff00]/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#ceff00]">
+                          已生效 {overrides.length} 条特殊调参
+                        </span>
+                      ) : (
+                        <span className="hidden text-[11px] text-[#a0a0a8] md:inline">
+                          台风 / 园区活动 / 大促？一句话让 AI 试算调整
+                        </span>
+                      )}
+                    </div>
+
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-[6px] border border-[#ceff00]/40 bg-[#ceff00]/12 px-2.5 py-1 text-[11px] font-semibold text-[#ceff00]">
+                      <span>{showAdvancedControls ? "收起" : "展开调参"}</span>
+                      <ChevronDown
+                        className={`h-3.5 w-3.5 transition-transform ${
+                          showAdvancedControls ? "rotate-180" : ""
+                        }`}
+                      />
                     </span>
-                    <ChevronDown
-                      className={`h-3.5 w-3.5 transition-transform ${
-                        showAdvancedControls ? "rotate-180 text-[#ceff00]" : ""
-                      }`}
-                    />
                   </button>
 
                   {showAdvancedControls && (
