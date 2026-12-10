@@ -20,7 +20,7 @@ export function Navbar({ currentView, onNavigate, onQuickContact }: NavbarProps)
 
   return (
     <header className="sticky top-0 z-50 border-b border-[#29292e] bg-[#161618]/90 backdrop-blur-md">
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+      <div className="flex h-14 w-full items-center justify-between gap-4 px-5 sm:px-8">
         <button
           type="button"
           onClick={() => onNavigate('overview')}
