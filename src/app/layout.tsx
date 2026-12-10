@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "鲜算补货 · 即时零售前置仓与高周转门店 AI 智能补货系统",
+  title: "app.FreshCast",
   description:
     "面向即时零售前置仓（闪电仓）与景区/园区高周转便利店（1–30 店）：原生支持牵牛花/银豹/美团闪购 Excel 导入、实时气象 AI 需求预测与原格式采购单回导。",
 };
