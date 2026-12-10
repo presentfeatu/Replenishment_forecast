@@ -11,15 +11,91 @@ export interface CityPreset {
   longitude: number;
 }
 
+export interface NearbyCityOption extends CityPreset {
+  distanceKm: number;
+}
+
 export const CITY_PRESETS: CityPreset[] = [
+  // 海南核心与周边点位
   { key: "haikou", name: "海口（海南数据谷）", latitude: 20.044, longitude: 110.1999 },
-  { key: "sanya", name: "三亚", latitude: 18.2528, longitude: 109.5119 },
-  { key: "shenzhen", name: "深圳", latitude: 22.5431, longitude: 114.0579 },
-  { key: "shanghai", name: "上海", latitude: 31.2304, longitude: 121.4737 },
-  { key: "beijing", name: "北京", latitude: 39.9042, longitude: 116.4074 },
-  { key: "hangzhou", name: "杭州", latitude: 30.2741, longitude: 120.1551 },
-  { key: "chengdu", name: "成都", latitude: 30.5728, longitude: 104.0668 },
+  { key: "haikou_guomao", name: "海口 · 国贸 / 龙华", latitude: 20.025, longitude: 110.319 },
+  { key: "haikou_meilan", name: "海口 · 美兰 / 海甸岛", latitude: 20.068, longitude: 110.354 },
+  { key: "chengmai", name: "澄迈 · 老城软件园", latitude: 19.969, longitude: 110.123 },
+  { key: "wenchang", name: "文昌", latitude: 19.543, longitude: 110.798 },
+  { key: "qionghai", name: "琼海 · 博鳌", latitude: 19.246, longitude: 110.466 },
+  { key: "wanning", name: "万宁 · 日月湾", latitude: 18.795, longitude: 110.389 },
+  { key: "danzhou", name: "儋州", latitude: 19.521, longitude: 109.581 },
+  { key: "sanya", name: "三亚 · 市区 / 三亚湾", latitude: 18.2528, longitude: 109.5119 },
+  { key: "sanya_haitang", name: "三亚 · 海棠湾", latitude: 18.374, longitude: 109.749 },
+  // 珠三角核心与周边
+  { key: "guangzhou_tianhe", name: "广州 · 天河 / 珠江新城", latitude: 23.1291, longitude: 113.3245 },
+  { key: "guangzhou_panyu", name: "广州 · 番禺 / 大学城", latitude: 22.9377, longitude: 113.3842 },
+  { key: "foshan", name: "佛山 · 禅城 / 顺德", latitude: 23.0215, longitude: 113.1214 },
+  { key: "dongguan", name: "东莞 · 南城 / 松山湖", latitude: 22.927, longitude: 113.884 },
+  { key: "shenzhen", name: "深圳 · 福田 / 罗湖", latitude: 22.5431, longitude: 114.0579 },
+  { key: "shenzhen_nanshan", name: "深圳 · 南山 / 科技园", latitude: 22.5333, longitude: 113.9304 },
+  { key: "shenzhen_baoan", name: "深圳 · 宝安 / 前海", latitude: 22.555, longitude: 113.8838 },
+  { key: "zhuhai", name: "珠海 · 香洲", latitude: 22.2707, longitude: 113.5767 },
+  { key: "zhongshan", name: "中山", latitude: 22.5176, longitude: 113.3928 },
+  { key: "huizhou", name: "惠州", latitude: 23.1118, longitude: 114.4162 },
+  { key: "nanning", name: "南宁", latitude: 22.817, longitude: 108.3665 },
+  // 长三角核心与周边
+  { key: "shanghai", name: "上海 · 浦东 / 陆家嘴", latitude: 31.2304, longitude: 121.505 },
+  { key: "shanghai_xuhui", name: "上海 · 徐汇 / 静安", latitude: 31.1885, longitude: 121.4368 },
+  { key: "suzhou", name: "苏州 · 工业园区", latitude: 31.319, longitude: 120.684 },
+  { key: "wuxi", name: "无锡", latitude: 31.4912, longitude: 120.3119 },
+  { key: "hangzhou", name: "杭州 · 西湖 / 拱墅", latitude: 30.2741, longitude: 120.1551 },
+  { key: "hangzhou_binjiang", name: "杭州 · 滨江 / 钱江", latitude: 30.2084, longitude: 120.2119 },
+  { key: "ningbo", name: "宁波", latitude: 29.8683, longitude: 121.544 },
+  { key: "nanjing", name: "南京", latitude: 32.0603, longitude: 118.7969 },
+  // 京津冀与北方
+  { key: "beijing", name: "北京 · 朝阳 / CBD", latitude: 39.9219, longitude: 116.4435 },
+  { key: "beijing_haidian", name: "北京 · 海淀 / 中关村", latitude: 39.9834, longitude: 116.3168 },
+  { key: "tianjin", name: "天津", latitude: 39.0842, longitude: 117.2009 },
+  { key: "shijiazhuang", name: "石家庄", latitude: 38.0428, longitude: 114.5149 },
+  { key: "qingdao", name: "青岛", latitude: 36.0671, longitude: 120.3826 },
+  { key: "shenyang", name: "沈阳", latitude: 41.8057, longitude: 123.4315 },
+  // 西南 / 华中 / 东南
+  { key: "chengdu", name: "成都 · 锦江 / 高新", latitude: 30.5728, longitude: 104.0668 },
+  { key: "chongqing", name: "重庆 · 渝中 / 江北", latitude: 29.563, longitude: 106.5516 },
+  { key: "wuhan", name: "武汉 · 武昌 / 光谷", latitude: 30.506, longitude: 114.405 },
+  { key: "changsha", name: "长沙 · 五一 / 岳麓", latitude: 28.2282, longitude: 112.9388 },
+  { key: "xian", name: "西安 · 高新 / 雁塔", latitude: 34.2305, longitude: 108.887 },
+  { key: "zhengzhou", name: "郑州", latitude: 34.7466, longitude: 113.6253 },
+  { key: "xiamen", name: "厦门 · 思明 / 湖里", latitude: 24.4798, longitude: 118.0894 },
+  { key: "fuzhou", name: "福州", latitude: 26.0745, longitude: 119.2965 },
+  { key: "kunming", name: "昆明", latitude: 25.0389, longitude: 102.7183 },
 ];
+
+function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371;
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) *
+      Math.cos(toRad(lat2)) *
+      Math.sin(dLon / 2) *
+      Math.sin(dLon / 2);
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+/**
+ * 根据给定经纬度返回距离最近的周边定位点（默认 7 个），按距离由近到远排序。
+ */
+export function getNearbyCityPresets(
+  latitude: number,
+  longitude: number,
+  limit = 7
+): NearbyCityOption[] {
+  return CITY_PRESETS.map((preset) => ({
+    ...preset,
+    distanceKm: Math.round(haversineKm(latitude, longitude, preset.latitude, preset.longitude)),
+  }))
+    .sort((a, b) => a.distanceKm - b.distanceKm)
+    .slice(0, limit);
+}
 
 const WEEKDAYS_ZH = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 

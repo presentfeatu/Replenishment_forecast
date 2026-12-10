@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { CITY_PRESETS } from "@/lib/weatherService";
+import { CITY_PRESETS, getNearbyCityPresets } from "@/lib/weatherService";
 import { DarkSelect } from "@/components/DarkSelect";
 import {
   AiForecastComparisonResult,
@@ -92,16 +92,34 @@ export function RealWeatherForecastBar({
                 value={cityKey}
                 onChange={onChangeCity}
                 size="sm"
-                className="w-44"
-                options={[
-                  ...(cityKey === "geo" && weather
-                    ? [{ value: "geo", label: weather.city, badge: "定位" }]
-                    : []),
-                  ...CITY_PRESETS.map((c) => ({
-                    value: c.key,
-                    label: c.name,
-                  })),
-                ]}
+                className="w-48"
+                menuClassName="min-w-[260px] right-auto"
+                options={(() => {
+                  const anchorLat = weather?.latitude ?? CITY_PRESETS[0].latitude;
+                  const anchorLon = weather?.longitude ?? CITY_PRESETS[0].longitude;
+                  const nearby = getNearbyCityPresets(anchorLat, anchorLon, 7);
+                  const opts: Array<{ value: string; label: string; badge?: string }> = [];
+                  if (cityKey === "geo" && weather) {
+                    opts.push({
+                      value: "geo",
+                      label: weather.city,
+                      badge: "当前定位",
+                    });
+                  }
+                  for (const c of nearby) {
+                    opts.push({
+                      value: c.key,
+                      label: c.name,
+                      badge:
+                        c.key === cityKey
+                          ? "当前"
+                          : c.distanceKm <= 2
+                          ? "附近"
+                          : `约 ${c.distanceKm}km`,
+                    });
+                  }
+                  return opts;
+                })()}
               />
               {onLocateWeather && (
                 <button

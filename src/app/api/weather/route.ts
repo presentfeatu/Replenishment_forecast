@@ -3,6 +3,7 @@ import {
   CITY_PRESETS,
   fetchRealWeather,
   fetchRealWeatherByCoords,
+  getNearbyCityPresets,
 } from "@/lib/weatherService";
 
 export async function GET(request: NextRequest) {
@@ -23,11 +24,18 @@ export async function GET(request: NextRequest) {
       lon <= 180
     ) {
       const weather = await fetchRealWeatherByCoords(lat, lon, label);
-      return NextResponse.json({ weather, cities: CITY_PRESETS });
+      return NextResponse.json({
+        weather,
+        cities: getNearbyCityPresets(weather.latitude, weather.longitude, 7),
+      });
     }
   }
 
   const city = searchParams.get("city") || "haikou";
   const weather = await fetchRealWeather(city);
-  return NextResponse.json({ weather, cities: CITY_PRESETS });
+  return NextResponse.json({
+    weather,
+    cities: getNearbyCityPresets(weather.latitude, weather.longitude, 7),
+    allCitiesCount: CITY_PRESETS.length,
+  });
 }
