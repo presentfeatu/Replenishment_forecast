@@ -49,6 +49,7 @@ interface AccessKeyItem {
   storeCount: number;
   keyPreview: string;
   status: "active" | "revoked";
+  allowUpload?: boolean;
   expiresAt: string | null;
   createdAt: string;
   lastLoginAt: string | null;
@@ -298,6 +299,27 @@ export default function AdminPage() {
       }
     } catch {
       showToast("更新状态失败", true);
+    }
+  };
+
+  const handleToggleUploadPermission = async (item: AccessKeyItem) => {
+    const nextAllow = !item.allowUpload;
+    try {
+      const res = await fetch(`/api/admin/keys/${item.keyId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ allowUpload: nextAllow }),
+      });
+      if (res.ok) {
+        showToast(
+          nextAllow
+            ? `已为「${item.companyName}」开放自有表格上传权限`
+            : `已关闭「${item.companyName}」的自有表格上传权限`
+        );
+        await fetchAll();
+      }
+    } catch {
+      showToast("更新上传权限失败", true);
     }
   };
 
@@ -737,6 +759,7 @@ export default function AdminPage() {
                       <th className="px-4 py-3">密钥预览</th>
                       <th className="px-4 py-3">系统 / 规模</th>
                       <th className="px-4 py-3">最后登录</th>
+                      <th className="px-4 py-3">自有上传</th>
                       <th className="px-4 py-3">状态</th>
                       <th className="px-5 py-3 text-right">操作</th>
                     </tr>
@@ -762,6 +785,24 @@ export default function AdminPage() {
                           {k.lastLoginAt
                             ? k.lastLoginAt.slice(0, 16).replace("T", " ")
                             : "尚未登录"}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleUploadPermission(k)}
+                            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[11px] font-medium transition ${
+                              k.allowUpload
+                                ? "border-[#ceff00]/45 bg-[#ceff00]/10 text-[#ceff00] hover:bg-[#ceff00]/20"
+                                : "border-[#29292e] bg-[#161618] text-[#82828b] hover:border-[#3c3c44] hover:text-[#ececee]"
+                            }`}
+                          >
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${
+                                k.allowUpload ? "bg-[#ceff00]" : "bg-[#4d4d55]"
+                              }`}
+                            />
+                            {k.allowUpload ? "已开放" : "已关闭"}
+                          </button>
                         </td>
                         <td className="px-4 py-3.5">
                           {k.status === "active" ? (

@@ -141,6 +141,8 @@ export function ReplenishWorkbench() {
 
   // 多租户与多仓状态
   const [sessionRole, setSessionRole] = useState<"admin" | "tenant" | "demo">("demo");
+  const [allowUpload, setAllowUpload] = useState<boolean>(false);
+  const canUpload = sessionRole === "admin" || allowUpload;
   const [companyName, setCompanyName] = useState<string>("公共演示环境 (D03)");
   const [editingCompanyName, setEditingCompanyName] = useState<boolean>(false);
   const [companyNameDraft, setCompanyNameDraft] = useState<string>("");
@@ -262,6 +264,7 @@ export function ReplenishWorkbench() {
         if (sess?.authenticated) {
           const role = sess.role as "admin" | "tenant" | "demo";
           setSessionRole(role);
+          setAllowUpload(role === "admin" || Boolean(sess.allowUpload));
           if (sess.companyName) setCompanyName(sess.companyName);
 
           if (role === "demo") {
@@ -1136,8 +1139,10 @@ export function ReplenishWorkbench() {
   };
 
   const handleOpenImportModal = () => {
-    if (sessionRole !== "admin") {
-      showToast("自定义 Excel / CSV 上传通道正在适配联调中，请先点击「一键体验示例」体验完整功能");
+    if (!canUpload) {
+      showToast(
+        "非常抱歉！上传自有表格并运行 AI 预测会产生真实模型 Token 消耗，受限于当前运营资金暂默认关闭。如需试用，请联系管理员为您开放权限。"
+      );
       return;
     }
     setImportOpen(true);
@@ -1578,13 +1583,13 @@ export function ReplenishWorkbench() {
               }}
               title={
                 collapsed
-                  ? sessionRole === "admin"
+                  ? canUpload
                     ? "导入 Excel / 录入流水"
-                    : "自定义表格上传（适配联调中）"
+                    : "自有表格上传（需联系管理员开放）"
                   : undefined
               }
               className={`flex w-full items-center gap-2.5 rounded-[8px] border px-3 py-2 text-[13px] font-medium transition ${
-                sessionRole === "admin"
+                canUpload
                   ? "border-[#ceff00]/35 bg-[#ceff00]/[0.08] text-[#ceff00] hover:bg-[#ceff00]/15"
                   : "border-[#29292e] bg-[#161618] text-[#82828b] hover:border-[#383840] hover:text-[#a0a0a8]"
               } ${collapsed ? "justify-center" : ""}`}
@@ -1593,9 +1598,9 @@ export function ReplenishWorkbench() {
               {!collapsed && (
                 <span className="flex flex-1 items-center justify-between gap-1.5">
                   <span>导入 Excel / 流水</span>
-                  {sessionRole !== "admin" && (
+                  {!canUpload && (
                     <span className="rounded border border-[#f59e0b]/35 bg-[#f59e0b]/10 px-1.5 py-0.5 font-mono text-[10px] text-[#fbbf24]">
-                      联调中
+                      需开放
                     </span>
                   )}
                 </span>
@@ -2172,7 +2177,7 @@ export function ReplenishWorkbench() {
                 </p>
 
                 <div className="mt-6 flex flex-col items-center justify-center gap-2.5">
-                  {sessionRole === "admin" ? (
+                  {canUpload ? (
                     <button
                       type="button"
                       onClick={handleOpenImportModal}
@@ -2191,11 +2196,11 @@ export function ReplenishWorkbench() {
                         <Upload className="h-4 w-4 text-[#6b6b74]" />
                         <span>上传自有 Excel / CSV 表格</span>
                         <span className="rounded-full border border-[#f59e0b]/40 bg-[#f59e0b]/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#fbbf24]">
-                          通道联调中
+                          需联系管理员开放
                         </span>
                       </button>
-                      <p className="text-xs text-[#82828b]">
-                        自有数据上传正在适配联调中，当前可直接点击下方任一平台「一键体验示例」完整体验补货与 AI 预测
+                      <p className="max-w-xl text-xs leading-relaxed text-[#82828b]">
+                        非常抱歉：上传自有数据并触发 AI 预测会产生真实模型 Token 消耗，受限于当前项目资金暂默认关闭。如需试用真实数据，请联系管理员为您单独开放；当前可免费点击下方任一平台「一键体验示例」。
                       </p>
                     </>
                   )}

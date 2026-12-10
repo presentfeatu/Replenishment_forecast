@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getVerifiedApiSession, setAccessKeyStatus } from "@/lib/accessKeysStore";
+import {
+  getVerifiedApiSession,
+  setAccessKeyStatus,
+  setAccessKeyUploadPermission,
+} from "@/lib/accessKeysStore";
 
 export async function PATCH(
   request: NextRequest,
@@ -12,16 +16,35 @@ export async function PATCH(
 
   try {
     const { keyId } = await context.params;
-    const body = (await request.json()) as { status?: "active" | "revoked" };
-    if (body.status !== "active" && body.status !== "revoked") {
-      return NextResponse.json({ error: "无效状态" }, { status: 400 });
+    const body = (await request.json()) as {
+      status?: "active" | "revoked";
+      allowUpload?: boolean;
+    };
+
+    let updated = null;
+    if (typeof body.allowUpload === "boolean") {
+      updated = setAccessKeyUploadPermission(keyId, body.allowUpload);
+      if (!updated) {
+        return NextResponse.json({ error: "密钥不存在" }, { status: 404 });
+      }
     }
-    const updated = setAccessKeyStatus(keyId, body.status);
+
+    if (body.status !== undefined) {
+      if (body.status !== "active" && body.status !== "revoked") {
+        return NextResponse.json({ error: "无效状态" }, { status: 400 });
+      }
+      updated = setAccessKeyStatus(keyId, body.status);
+      if (!updated) {
+        return NextResponse.json({ error: "密钥不存在" }, { status: 404 });
+      }
+    }
+
     if (!updated) {
-      return NextResponse.json({ error: "密钥不存在" }, { status: 404 });
+      return NextResponse.json({ error: "缺少可更新的参数" }, { status: 400 });
     }
+
     return NextResponse.json({ ok: true, keyRecord: updated });
   } catch {
-    return NextResponse.json({ error: "更新密钥状态失败" }, { status: 400 });
+    return NextResponse.json({ error: "更新密钥配置失败" }, { status: 400 });
   }
 }

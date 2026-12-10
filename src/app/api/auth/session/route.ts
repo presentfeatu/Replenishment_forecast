@@ -10,15 +10,18 @@ export async function GET(request: NextRequest) {
   let companyName = "公共演示环境 (D03)";
   let email = "";
   let platform = "qianniuhua";
+  let allowUpload = false;
 
   if (session.role === "admin") {
     companyName = "管理员控制台";
+    allowUpload = true;
   } else if (session.role === "tenant") {
     const rec = getAccessKeyById(session.keyId);
     if (rec) {
       companyName = rec.companyName;
       email = rec.email;
       platform = rec.platform;
+      allowUpload = Boolean(rec.allowUpload);
     }
   }
 
@@ -30,5 +33,6 @@ export async function GET(request: NextRequest) {
     companyName,
     email,
     platform,
+    allowUpload,
   });
 }
