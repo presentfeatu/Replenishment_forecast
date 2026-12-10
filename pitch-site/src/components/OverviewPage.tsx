@@ -12,6 +12,7 @@ import { SITE_CONFIG } from '../config/siteConfig';
 
 interface OverviewPageProps {
   onNavigate: (view: PageView) => void;
+  onApplyPilot: () => void;
 }
 
 const CORE_FACTS = [
@@ -42,7 +43,7 @@ const THREE_STEPS = [
   },
 ];
 
-export function OverviewPage({ onNavigate }: OverviewPageProps) {
+export function OverviewPage({ onNavigate, onApplyPilot }: OverviewPageProps) {
   return (
     <div className="bg-[#161618]">
       {/* 1. 一句话说清项目：极简 Hero */}
@@ -118,7 +119,7 @@ export function OverviewPage({ onNavigate }: OverviewPageProps) {
 
                     <button
                       type="button"
-                      onClick={() => onNavigate('demand')}
+                      onClick={onApplyPilot}
                       className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-[8px] bg-[#ceff00] px-4 text-xs font-semibold text-[#161618] transition hover:bg-[#d9ff33]"
                     >
                       立即报名抢占免费名额

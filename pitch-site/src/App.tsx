@@ -14,6 +14,7 @@ export function App() {
   const [contactRole, setContactRole] = useState<ContactRole>('demand');
   const [prefillRequest, setPrefillRequest] = useState<ContactPrefillRequest | null>(null);
   const prefillSeq = useRef(0);
+  const skipNextHashScroll = useRef(false);
 
   // Sync with browser Back / Forward hash navigation
   useEffect(() => {
@@ -22,6 +23,10 @@ export function App() {
       setCurrentView(next);
       if (next === 'demand' || next === 'investor') {
         setContactRole(next);
+      }
+      if (skipNextHashScroll.current) {
+        skipNextHashScroll.current = false;
+        return;
       }
       window.scrollTo({ top: 0, behavior: 'instant' });
     }
@@ -55,12 +60,16 @@ export function App() {
     if (currentView === 'overview') {
       const targetView: PageView = role === 'investor' ? 'investor' : 'demand';
       setCurrentView(targetView);
-      window.location.hash = viewToHash(targetView);
+      const targetHash = viewToHash(targetView);
+      if (window.location.hash !== targetHash) {
+        skipNextHashScroll.current = true;
+        window.location.hash = targetHash;
+      }
       setTimeout(() => {
-        document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' });
-      }, 60);
+        document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 80);
     } else {
-      document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' });
+      document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   }
 
@@ -81,7 +90,12 @@ export function App() {
       />
 
       <main className="flex-1">
-        {currentView === 'overview' && <OverviewPage onNavigate={navigateTo} />}
+        {currentView === 'overview' && (
+          <OverviewPage
+            onNavigate={navigateTo}
+            onApplyPilot={() => jumpToContact('demand', '申请 4 周免费影子试点')}
+          />
+        )}
 
         {currentView === 'demand' && (
           <DemandPage
