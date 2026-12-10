@@ -2153,134 +2153,7 @@ export function ReplenishWorkbench() {
               </button>
             </div>
 
-            {/* 可折叠高级设置：仅聚焦今日经营情景（需求强度）与突发特殊情况调参 */}
-            <div className="border-y border-[#29292e] py-3">
-              <button
-                type="button"
-                onClick={() => setShowAdvancedControls((v) => !v)}
-                className="inline-flex items-center gap-2 text-xs text-[#a0a0a8] transition hover:text-[#ececee]"
-              >
-                <SlidersHorizontal className="h-3.5 w-3.5 text-[#ceff00]" />
-                <span>
-                  {showAdvancedControls
-                    ? "收起今日经营情景与特殊情况调参"
-                    : `今日经营情景：${SCENARIOS[scenario].shortLabel}（${
-                        scenarioMode === "auto" ? "跟随天气" : "手动指定"
-                      }）${
-                        overrides.length > 0
-                          ? ` · 已追加 ${overrides.length} 条特殊情况`
-                          : " · 点击调参台风/大促等特殊情况"
-                      }`}
-                </span>
-                <ChevronDown
-                  className={`h-3.5 w-3.5 transition-transform ${
-                    showAdvancedControls ? "rotate-180 text-[#ceff00]" : ""
-                  }`}
-                />
-              </button>
-
-              {showAdvancedControls && (
-                <div className="mt-4 space-y-4 rounded-[10px] border border-[#29292e] bg-[#161618] p-4">
-                  <div>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <div className="text-xs font-semibold text-[#ececee]">
-                          今日经营情景（需求强度）
-                        </div>
-                        <p className="mt-0.5 text-[11px] text-[#82828b]">
-                          决定「今天客流比平时强还是弱」，直接乘在每日基准销量上。
-                        </p>
-                      </div>
-                      {scenarioMode === "auto" ? (
-                        <button
-                          type="button"
-                          onClick={() => setScenarioMode("manual")}
-                          className="gd-btn-secondary px-3 py-1 text-[11px]"
-                        >
-                          手动覆盖情景
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setScenarioMode("auto");
-                            if (weather?.mappedScenario) setScenario(weather.mappedScenario);
-                          }}
-                          className="rounded-[7px] border border-[#ceff00]/45 bg-[#ceff00]/10 px-3 py-1 text-[11px] font-semibold text-[#ceff00]"
-                        >
-                          恢复跟随实时天气
-                        </button>
-                      )}
-                    </div>
-
-                    {scenarioMode === "auto" ? (
-                      <div className="mt-3 flex flex-wrap items-center gap-2 text-[12px]">
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#ceff00]/35 bg-[#ceff00]/10 px-3 py-1 font-semibold text-[#ceff00]">
-                          <span className="h-1.5 w-1.5 rounded-full bg-[#ceff00]" />
-                          {SCENARIOS[scenario].shortLabel}
-                        </span>
-                        <span className="text-[#82828b]">
-                          已按当日实时天气
-                          {weather ? `（${weather.city} · ${weather.currentCondition}）` : ""}
-                          自动设定，切换城市或定位会自动同步。
-                        </span>
-                      </div>
-                    ) : (
-                      <div className="mt-3 flex flex-wrap items-center gap-2">
-                        {(Object.keys(SCENARIOS) as ScenarioKey[]).map((key) => {
-                          const cfg = SCENARIOS[key];
-                          const active = scenario === key;
-                          return (
-                            <button
-                              key={key}
-                              onClick={() => setScenario(key)}
-                              className={`rounded-full px-3.5 py-1 text-[12px] transition active:scale-95 ${
-                                active
-                                  ? "border border-[#ceff00] bg-[#ceff00]/12 font-semibold text-[#ceff00]"
-                                  : "border border-[#29292e] bg-[#1d1d20] text-[#a0a0a8] hover:border-[#383840]"
-                              }`}
-                            >
-                              {cfg.shortLabel}
-                            </button>
-                          );
-                        })}
-                        <span className="text-[11px] text-[#82828b]">
-                          手动模式下刷新天气不会覆盖你的选择
-                        </span>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* 同卡内嵌：在今日情景之上再追加一句特殊情况 */}
-                  <CopilotBar
-                    embedded
-                    state={state}
-                    scenario={scenario}
-                    horizonDays={horizonDays}
-                    activeOverrides={overrides}
-                    llmProtocol={llmProtocol}
-                    llmBaseUrl={llmBaseUrl}
-                    apiKey={apiKey}
-                    model={model}
-                    onApplyProposal={(nextOverrides, recScenario) => {
-                      setOverrides(nextOverrides);
-                      if (recScenario) {
-                        setScenarioMode("manual");
-                        setScenario(recScenario);
-                      }
-                    }}
-                    onClearOverrides={() => {
-                      setOverrides([]);
-                      showToast("已清除特殊情况调参，恢复标准情景预测。");
-                    }}
-                    onNotify={showToast}
-                    onQuotaUpdate={setAiQuota}
-                  />
-                </div>
-              )}
-            </div>
-
-            {/* 当日真实气象 + AI 预测 vs 银豹公式对比 */}
+            {/* 当日真实气象（顶部紧凑卡） → 今日经营情景调参（插槽） → AI 预测对比卡 */}
             <RealWeatherForecastBar
               cityKey={cityKey}
               weather={weather}
@@ -2298,6 +2171,132 @@ export function ReplenishWorkbench() {
                 aiQuota
                   ? { ...aiQuota.forecast, unlimited: aiQuota.unlimited }
                   : null
+              }
+              middleSlot={
+                <div className="border-y border-[#29292e] py-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowAdvancedControls((v) => !v)}
+                    className="inline-flex items-center gap-2 text-xs text-[#a0a0a8] transition hover:text-[#ececee]"
+                  >
+                    <SlidersHorizontal className="h-3.5 w-3.5 text-[#ceff00]" />
+                    <span>
+                      {showAdvancedControls
+                        ? "收起今日经营情景与特殊情况调参"
+                        : `今日经营情景：${SCENARIOS[scenario].shortLabel}（${
+                            scenarioMode === "auto" ? "跟随天气" : "手动指定"
+                          }）${
+                            overrides.length > 0
+                              ? ` · 已追加 ${overrides.length} 条特殊情况`
+                              : " · 点击调参台风/大促等特殊情况"
+                          }`}
+                    </span>
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 transition-transform ${
+                        showAdvancedControls ? "rotate-180 text-[#ceff00]" : ""
+                      }`}
+                    />
+                  </button>
+
+                  {showAdvancedControls && (
+                    <div className="mt-3 space-y-4 rounded-[10px] border border-[#29292e] bg-[#161618] p-4">
+                      <div>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <div className="text-xs font-semibold text-[#ececee]">
+                              今日经营情景（需求强度）
+                            </div>
+                            <p className="mt-0.5 text-[11px] text-[#82828b]">
+                              决定「今天客流比平时强还是弱」，直接乘在每日基准销量上。
+                            </p>
+                          </div>
+                          {scenarioMode === "auto" ? (
+                            <button
+                              type="button"
+                              onClick={() => setScenarioMode("manual")}
+                              className="gd-btn-secondary px-3 py-1 text-[11px]"
+                            >
+                              手动覆盖情景
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setScenarioMode("auto");
+                                if (weather?.mappedScenario) setScenario(weather.mappedScenario);
+                              }}
+                              className="rounded-[7px] border border-[#ceff00]/45 bg-[#ceff00]/10 px-3 py-1 text-[11px] font-semibold text-[#ceff00]"
+                            >
+                              恢复跟随实时天气
+                            </button>
+                          )}
+                        </div>
+
+                        {scenarioMode === "auto" ? (
+                          <div className="mt-3 flex flex-wrap items-center gap-2 text-[12px]">
+                            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#ceff00]/35 bg-[#ceff00]/10 px-3 py-1 font-semibold text-[#ceff00]">
+                              <span className="h-1.5 w-1.5 rounded-full bg-[#ceff00]" />
+                              {SCENARIOS[scenario].shortLabel}
+                            </span>
+                            <span className="text-[#82828b]">
+                              已按当日实时天气
+                              {weather ? `（${weather.city} · ${weather.currentCondition}）` : ""}
+                              自动设定，切换城市或定位会自动同步。
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="mt-3 flex flex-wrap items-center gap-2">
+                            {(Object.keys(SCENARIOS) as ScenarioKey[]).map((key) => {
+                              const cfg = SCENARIOS[key];
+                              const active = scenario === key;
+                              return (
+                                <button
+                                  key={key}
+                                  onClick={() => setScenario(key)}
+                                  className={`rounded-full px-3.5 py-1 text-[12px] transition active:scale-95 ${
+                                    active
+                                      ? "border border-[#ceff00] bg-[#ceff00]/12 font-semibold text-[#ceff00]"
+                                      : "border border-[#29292e] bg-[#1d1d20] text-[#a0a0a8] hover:border-[#383840]"
+                                  }`}
+                                >
+                                  {cfg.shortLabel}
+                                </button>
+                              );
+                            })}
+                            <span className="text-[11px] text-[#82828b]">
+                              手动模式下刷新天气不会覆盖你的选择
+                            </span>
+                          </div>
+                        )}
+                      </div>
+
+                      <CopilotBar
+                        embedded
+                        state={state}
+                        scenario={scenario}
+                        horizonDays={horizonDays}
+                        activeOverrides={overrides}
+                        llmProtocol={llmProtocol}
+                        llmBaseUrl={llmBaseUrl}
+                        apiKey={apiKey}
+                        model={model}
+                        onApplyProposal={(nextOverrides, recScenario) => {
+                          setOverrides(nextOverrides);
+                          if (recScenario) {
+                            setScenarioMode("manual");
+                            setScenario(recScenario);
+                          }
+                        }}
+                        onClearOverrides={() => {
+                          setOverrides([]);
+                          showToast("已清除特殊情况调参，恢复标准情景预测。");
+                        }}
+                        onNotify={showToast}
+                        onQuotaUpdate={setAiQuota}
+                      />
+                    </div>
+                  )}
+                </div>
               }
               onChangeCity={(nextCity) => {
                 setCityKey(nextCity);

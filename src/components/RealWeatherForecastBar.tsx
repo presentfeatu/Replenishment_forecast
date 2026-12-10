@@ -36,6 +36,7 @@ interface RealWeatherForecastBarProps {
   scenarioMode?: "auto" | "manual";
   overrideCount?: number;
   lastForecastRunAt?: string | null;
+  middleSlot?: React.ReactNode;
   forecastQuota?: {
     used: number;
     limit: number;
@@ -69,6 +70,7 @@ export function RealWeatherForecastBar({
   scenarioMode = "auto",
   overrideCount = 0,
   lastForecastRunAt,
+  middleSlot,
   forecastQuota,
 }: RealWeatherForecastBarProps) {
   const renderWeatherIcon = (condition: string) => {
@@ -78,24 +80,22 @@ export function RealWeatherForecastBar({
   };
 
   return (
-    <div className="space-y-4">
-      {/* 当日真实气象条 */}
-      <div className="rounded-[16px] border border-[#29292e] bg-[#232327] p-5">
-        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#ceff00]">
-                <MapPin className="h-3.5 w-3.5" />
-                当日真实气象驱动
-              </span>
+    <div className="space-y-3">
+      {/* 精简版当日真实气象条（紧凑两行，高度压缩一半） */}
+      <div className="rounded-[12px] border border-[#29292e] bg-[#232327] px-4 py-3">
+        <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
+          <div className="min-w-0 space-y-1.5">
+            {/* 第 1 行：城市 + 定位/刷新 + 实时温湿度 + 当前情景 */}
+            <div className="flex flex-wrap items-center gap-2">
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-[#ceff00]" />
               <DarkSelect
                 value={cityKey}
                 onChange={onChangeCity}
                 size="sm"
-                className="w-52"
+                className="w-44"
                 options={[
                   ...(cityKey === "geo" && weather
-                    ? [{ value: "geo", label: weather.city, badge: "当前定位" }]
+                    ? [{ value: "geo", label: weather.city, badge: "定位" }]
                     : []),
                   ...CITY_PRESETS.map((c) => ({
                     value: c.key,
@@ -108,7 +108,7 @@ export function RealWeatherForecastBar({
                   type="button"
                   onClick={onLocateWeather}
                   disabled={locatingWeather || loadingWeather}
-                  className="gd-btn-secondary inline-flex h-8 items-center gap-1.5 px-2.5 text-xs text-[#ececee] hover:border-[#ceff00]/60 disabled:opacity-45"
+                  className="gd-btn-secondary inline-flex h-8 items-center gap-1 px-2 text-[11px] text-[#ececee] hover:border-[#ceff00]/60 disabled:opacity-45"
                   title="获取浏览器真实地理位置并拉取当地实时天气"
                 >
                   {locatingWeather ? (
@@ -116,98 +116,99 @@ export function RealWeatherForecastBar({
                   ) : (
                     <LocateFixed className="h-3.5 w-3.5 text-[#ceff00]" />
                   )}
-                  <span>{locatingWeather ? "定位中…" : "定位当前位置"}</span>
+                  <span>{locatingWeather ? "定位中" : "定位"}</span>
                 </button>
               )}
               <button
                 type="button"
                 onClick={onRefreshWeather}
                 disabled={loadingWeather}
-                className="inline-flex items-center gap-1 text-[12px] text-[#82828b] hover:text-[#ececee]"
-                title="重新拉取实时天气"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-[7px] border border-[#29292e] bg-[#161618] text-[#82828b] transition hover:border-[#383840] hover:text-[#ececee]"
+                title="重新拉取 Open-Meteo 实时天气"
               >
                 <RefreshCw
                   className={`h-3.5 w-3.5 ${loadingWeather ? "animate-spin" : ""}`}
                 />
-                刷新
               </button>
-              {weather && (
-                <span className="rounded-full bg-[#1d1d20] px-2.5 py-0.5 text-[11px] text-[#82828b] ring-1 ring-[#29292e]">
-                  {weather.source === "open_meteo_live"
-                    ? "Open-Meteo 当日实时气象"
-                    : "本地气象兜底"}
-                </span>
+
+              {weather ? (
+                <div className="flex items-center gap-1.5 pl-1 text-[13px]">
+                  {renderWeatherIcon(weather.currentCondition)}
+                  <span className="font-mono text-[16px] font-semibold text-[#ececee] tabular-nums">
+                    {weather.currentTemp}℃
+                  </span>
+                  <span className="font-medium text-[#ececee]">
+                    {weather.currentCondition}
+                  </span>
+                  <span className="text-[11px] text-[#82828b] tabular-nums">
+                    湿度{weather.currentHumidity}% · {weather.todayWeekday}
+                  </span>
+                </div>
+              ) : (
+                <span className="text-xs text-[#82828b]">获取实时天气中…</span>
               )}
+
               {scenarioLabel && (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#ceff00]/35 bg-[#ceff00]/[0.08] px-2.5 py-0.5 text-[11px] font-medium text-[#ceff00]">
+                <span className="inline-flex items-center gap-1 rounded-full border border-[#ceff00]/30 bg-[#ceff00]/[0.08] px-2 py-0.5 text-[11px] font-medium text-[#ceff00]">
                   <span className="h-1.5 w-1.5 rounded-full bg-[#ceff00]" />
                   <span>
-                    今日情景：{scenarioLabel}（{scenarioMode === "auto" ? "随天气自动" : "手动指定"}
-                    {overrideCount > 0 ? ` · +${overrideCount}项调参` : ""}）
+                    {scenarioLabel}
+                    {scenarioMode === "manual" ? "·手动" : ""}
+                    {overrideCount > 0 ? ` +${overrideCount}` : ""}
                   </span>
                 </span>
               )}
             </div>
 
-            {weather ? (
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[14px]">
-                <div className="flex items-center gap-2">
-                  {renderWeatherIcon(weather.currentCondition)}
-                  <span className="text-[21px] font-semibold text-[#ececee] tabular-nums">
-                    {weather.currentTemp}℃
-                  </span>
-                  <span className="font-semibold text-[#ececee]">
-                    {weather.currentCondition}
-                  </span>
-                  <span className="text-[13px] text-[#82828b]">
-                    湿度 {weather.currentHumidity}% · {weather.todayDate} {weather.todayWeekday}
-                  </span>
-                </div>
-
-                {/* 未来 3 天预报迷你条 */}
-                <div className="flex flex-wrap items-center gap-2 text-[12px] text-[#d4d4d8]">
-                  {weather.daily.map((d, i) => (
-                    <span
-                      key={d.date}
-                      className="rounded-full bg-[#1d1d20] px-2.5 py-1 ring-1 ring-[#29292e] tabular-nums"
-                    >
-                      {i === 0 ? "今日" : i === 1 ? "明日" : "后日"} {d.condition}{" "}
-                      {d.tempMin}~{d.tempMax}℃
-                      {d.precipProb > 0 ? ` · 雨${d.precipProb}%` : ""}
+            {/* 第 2 行：极简 3 天预报单行信息 */}
+            {weather && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-[#a0a0a8] tabular-nums">
+                {weather.daily.map((d, i) => (
+                  <span key={d.date} className="inline-flex items-center gap-1">
+                    <span className="text-[#82828b]">
+                      {i === 0 ? "今日" : i === 1 ? "明日" : "后日"}
                     </span>
-                  ))}
-                </div>
+                    <span className="text-[#d4d4d8]">{d.condition}</span>
+                    <span>
+                      {Math.round(d.tempMin)}~{Math.round(d.tempMax)}℃
+                    </span>
+                    {d.precipProb > 0 && (
+                      <span className="text-[#82828b]">雨{d.precipProb}%</span>
+                    )}
+                    {i < weather.daily.length - 1 && (
+                      <span className="ml-2 text-[#29292e]">|</span>
+                    )}
+                  </span>
+                ))}
               </div>
-            ) : (
-              <div className="text-[13px] text-[#82828b]">正在获取当日实时天气数据…</div>
             )}
           </div>
 
-          <div className="flex shrink-0 flex-col items-stretch gap-1.5 lg:items-end">
+          <div className="flex shrink-0 flex-col items-stretch gap-1 lg:items-end">
             <button
               type="button"
               onClick={onRunAiForecast}
               disabled={runningForecast || runningAgents || !weather}
-              className="apple-btn-primary inline-flex shrink-0 items-center justify-center gap-2 px-5 py-2.5 text-[14px] disabled:opacity-50"
+              className="apple-btn-primary inline-flex shrink-0 items-center justify-center gap-1.5 px-4 py-2 text-[13px] disabled:opacity-50"
             >
               {runningForecast ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
-                <Sparkles className="h-4 w-4" />
+                <Sparkles className="h-3.5 w-3.5" />
               )}
               {runningForecast
-                ? "1/2 AI 结合真实天气预测中…"
+                ? "1/2 AI 气象预测中…"
                 : runningAgents
-                ? "2/2 联动 AI 智能店助巡检中…"
+                ? "2/2 联动店助巡检中…"
                 : "运行 AI 真实气象预测 vs 公式对比"}
             </button>
-            <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 font-mono text-[11px] text-[#82828b] tabular-nums">
-              <span>上次运行：{formatRunTime(lastForecastRunAt)}</span>
+            <div className="flex flex-wrap items-center justify-end gap-x-2.5 font-mono text-[11px] text-[#82828b] tabular-nums">
+              <span>上次：{formatRunTime(lastForecastRunAt)}</span>
               {forecastQuota && (
                 <span>
-                  今日预测剩余：
+                  今日剩余：
                   {forecastQuota.unlimited ? (
-                    <span className="text-[#ceff00]">不限次</span>
+                    <span className="text-[#ceff00]">不限</span>
                   ) : (
                     <>
                       <strong className="text-[#ececee]">
@@ -222,6 +223,9 @@ export function RealWeatherForecastBar({
           </div>
         </div>
       </div>
+
+      {/* 插槽：置于天气卡正下方、AI 预测结果卡正上方 */}
+      {middleSlot}
 
       {/* 公式基线 vs AI 模型预测双轨对比卡 */}
       {comparison && (
