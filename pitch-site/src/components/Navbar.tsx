@@ -12,7 +12,7 @@ interface NavbarProps {
 const VIEW_TABS: { value: PageView; label: string; sub: string }[] = [
   { value: 'overview', label: '项目总览', sub: 'Overview' },
   { value: 'demand', label: '需求方视角', sub: 'For Retailers' },
-  { value: 'investor', label: '投资人视角', sub: 'For Investors' },
+  { value: 'investor', label: '生态与资本', sub: 'Partners & Capital' },
 ];
 
 export function Navbar({ currentView, onNavigate, onQuickContact }: NavbarProps) {

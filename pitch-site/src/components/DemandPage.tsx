@@ -41,7 +41,7 @@ export function DemandPage({
               onClick={() => onNavigate('investor')}
               className="inline-flex items-center gap-1.5 font-mono text-xs text-[#a0a0a8] transition-colors hover:text-[#ceff00]"
             >
-              <span>去看看投资人视角</span>
+              <span>去看看产业与资本合作</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>

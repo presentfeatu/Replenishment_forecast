@@ -50,7 +50,7 @@ export function InvestorPage({
           <div className="mt-8 max-w-3xl">
             <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#22c55e]/40 bg-[#22c55e]/10 px-3 py-1 font-mono text-xs font-semibold text-[#22c55e]">
               <Briefcase className="h-3.5 w-3.5" />
-              <span>INVESTOR PERSPECTIVE // 投资人专属视图</span>
+              <span>PARTNERS &amp; CAPITAL // 产业伙伴与资本合作</span>
             </span>
             <h1 className="mt-4 text-3xl font-bold tracking-[-0.03em] text-[#ececee] sm:text-5xl sm:leading-[1.1]">
               拒绝伪需求与 AI 套壳泡沫

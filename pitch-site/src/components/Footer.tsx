@@ -36,7 +36,7 @@ export function Footer({ onNavigate }: FooterProps) {
             onClick={() => onNavigate('investor')}
             className="hover:text-[#ceff00]"
           >
-            投资人视角
+            生态与资本
           </button>
         </div>
       </div>

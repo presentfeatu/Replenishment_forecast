@@ -290,7 +290,7 @@ export function OverviewPage({ onNavigate, onApplyPilot }: OverviewPageProps) {
                 </div>
 
                 <h3 className="mt-5 text-2xl font-semibold tracking-tight text-[#ececee]">
-                  我是投资人 / 产业与渠道生态伙伴
+                  我是产业伙伴 / 资本合作方
                 </h3>
                 <p className="mt-2 text-sm leading-relaxed text-[#a0a0a8]">
                   适合早期天使/种子轮投资人、消费科技基金及 POS 生态伙伴，聚焦<strong className="text-[#ececee]">真伪需求验证、反套壳护城河与规模化 UE</strong>。
@@ -321,7 +321,7 @@ export function OverviewPage({ onNavigate, onApplyPilot }: OverviewPageProps) {
                 onClick={() => onNavigate('investor')}
                 className="mt-8 inline-flex w-full items-center justify-center gap-2 rounded-[8px] border border-[#ceff00]/60 bg-[#161618] py-3.5 text-sm font-semibold text-[#ceff00] transition-colors hover:bg-[#ceff00] hover:text-[#161618]"
               >
-                <span>进入投资人专属页面</span>
+                <span>进入产业与资本合作页</span>
                 <ArrowRight className="h-4 w-4" />
               </button>
             </div>

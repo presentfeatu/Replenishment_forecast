@@ -213,7 +213,7 @@ export function ContactSection({
             下一步：用 15 分钟实机演示或 4 周影子试点开启合作
           </h2>
           <p className="mt-3 text-sm leading-relaxed text-[#a0a0a8]">
-            无论您是 OPC 企业需求方、闪电仓/区域连锁负责人，还是关注垂直零售 AI 的投资人，提交后即可生成规范意向单，一键复制发微信或直发邮件。
+            无论您是 OPC 企业需求方、闪电仓/区域连锁负责人，还是产业生态与资本伙伴，提交后即可生成规范意向单，一键复制发微信或直发邮件。
           </p>
         </div>
 
@@ -243,7 +243,7 @@ export function ContactSection({
                 }`}
               >
                 <Briefcase className="h-4 w-4" />
-                <span>投资人 / 生态伙伴</span>
+                <span>产业伙伴 / 资本合作</span>
               </button>
             </div>
 
