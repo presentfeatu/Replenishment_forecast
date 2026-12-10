@@ -16,6 +16,11 @@ export interface AccessKeyRecord {
   status: "active" | "revoked";
   allowUpload?: boolean;
   uploadRequestedAt?: string | null;
+  customLimits?: {
+    forecast: number;
+    agents: number;
+    copilot: number;
+  };
   expiresAt: string | null;
   createdAt: string;
   lastLoginAt: string | null;
@@ -241,6 +246,27 @@ export function requestAccessKeyUpload(keyId: string): AccessKeyRecord | null {
   keys[idx] = {
     ...keys[idx],
     uploadRequestedAt: new Date().toISOString(),
+  };
+  atomicWriteJson(getAccessKeysFile(), keys);
+  return keys[idx];
+}
+
+export function setAccessKeyQuotaLimits(
+  keyId: string,
+  limits: { forecast: number; agents: number; copilot: number }
+): AccessKeyRecord | null {
+  const keys = listAccessKeys();
+  const idx = keys.findIndex((k) => k.keyId === keyId);
+  if (idx === -1) return null;
+  const clamp = (n: number, fallback: number) =>
+    Number.isFinite(n) ? Math.max(0, Math.min(999, Math.round(n))) : fallback;
+  keys[idx] = {
+    ...keys[idx],
+    customLimits: {
+      forecast: clamp(limits.forecast, 5),
+      agents: clamp(limits.agents, 3),
+      copilot: clamp(limits.copilot, 5),
+    },
   };
   atomicWriteJson(getAccessKeysFile(), keys);
   return keys[idx];

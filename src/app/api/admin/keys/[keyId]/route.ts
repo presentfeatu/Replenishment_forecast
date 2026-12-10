@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   getAccessKeyById,
   getVerifiedApiSession,
+  setAccessKeyQuotaLimits,
   setAccessKeyStatus,
   setAccessKeyUploadPermission,
 } from "@/lib/accessKeysStore";
@@ -22,6 +23,7 @@ export async function PATCH(
       status?: "active" | "revoked";
       allowUpload?: boolean;
       resetQuota?: boolean;
+      customLimits?: { forecast: number; agents: number; copilot: number };
     };
 
     let updated = null;
@@ -32,6 +34,13 @@ export async function PATCH(
       }
       resetTenantDailyQuota(existing.tenantId);
       updated = existing;
+    }
+
+    if (body.customLimits) {
+      updated = setAccessKeyQuotaLimits(keyId, body.customLimits);
+      if (!updated) {
+        return NextResponse.json({ error: "密钥不存在" }, { status: 404 });
+      }
     }
 
     if (typeof body.allowUpload === "boolean") {

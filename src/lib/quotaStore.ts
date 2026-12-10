@@ -1,7 +1,12 @@
 import fs from "fs";
 import path from "path";
 import type { SessionPayload } from "./auth.ts";
-import { atomicWriteJson, getDataDir } from "./accessKeysStore.ts";
+import {
+  atomicWriteJson,
+  getAccessKeyById,
+  getDataDir,
+  listAccessKeys,
+} from "./accessKeysStore.ts";
 
 export type AiQuotaFeature = "forecast" | "agents" | "copilot";
 
@@ -81,8 +86,14 @@ function getBucketKey(session: SessionPayload | null): string {
   return `${session.role}:${session.tenantId || "shared"}`;
 }
 
-function getLimitsForRole(role?: SessionPayload["role"] | null): AiQuotaLimits {
-  if (role === "demo" || !role) return DEMO_DAILY_LIMITS;
+function getLimitsForSession(session: SessionPayload | null): AiQuotaLimits {
+  if (!session || session.role === "demo") return DEMO_DAILY_LIMITS;
+  if (session.role === "tenant") {
+    const rec = getAccessKeyById(session.keyId);
+    if (rec?.customLimits) {
+      return rec.customLimits;
+    }
+  }
   return TENANT_DAILY_LIMITS;
 }
 
@@ -92,7 +103,7 @@ export function getQuotaSnapshot(
 ): TenantQuotaSnapshot {
   const date = getChinaDateKey(now);
   const unlimited = session?.role === "admin";
-  const limits = getLimitsForRole(session?.role);
+  const limits = getLimitsForSession(session);
   const store = readUsageStore();
   const bucket = getBucketKey(session);
   const rec = store[bucket];
@@ -126,12 +137,13 @@ export function getTenantUsageSummary(
   const store = readUsageStore();
   const rec = store[`tenant:${tenantId}`];
   const sameDay = rec && rec.date === date;
+  const keyRec = listAccessKeys().find((k) => k.tenantId === tenantId);
   return {
     date,
     forecast: sameDay ? Number(rec.forecast) || 0 : 0,
     agents: sameDay ? Number(rec.agents) || 0 : 0,
     copilot: sameDay ? Number(rec.copilot) || 0 : 0,
-    limits: TENANT_DAILY_LIMITS,
+    limits: keyRec?.customLimits || TENANT_DAILY_LIMITS,
   };
 }
 
@@ -158,7 +170,7 @@ export function consumeAiQuota(
   }
 
   const date = getChinaDateKey(now);
-  const limits = getLimitsForRole(session?.role);
+  const limits = getLimitsForSession(session);
   const limit = limits[feature];
   const store = readUsageStore();
   const bucket = getBucketKey(session);

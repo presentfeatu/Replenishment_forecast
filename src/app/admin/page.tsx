@@ -121,6 +121,14 @@ export default function AdminPage() {
   const [newExpiresDays, setNewExpiresDays] = useState(30);
   const [creatingKey, setCreatingKey] = useState(false);
 
+  // Per-account quota limit editor
+  const [editingQuotaKeyId, setEditingQuotaKeyId] = useState<string | null>(null);
+  const [quotaDraft, setQuotaDraft] = useState<{
+    forecast: number;
+    agents: number;
+    copilot: number;
+  }>({ forecast: 5, agents: 3, copilot: 5 });
+
   // System settings (Global LLM + SMTP test)
   const [llmSettings, setLlmSettings] = useState<GlobalLlmSettings | null>(null);
   const [llmProtocol, setLlmProtocol] = useState<"openai" | "anthropic">("openai");
@@ -344,6 +352,27 @@ export default function AdminPage() {
       }
     } catch {
       showToast("重置额度失败", true);
+    }
+  };
+
+  const handleSaveQuotaLimits = async (item: AccessKeyItem) => {
+    try {
+      const res = await fetch(`/api/admin/keys/${item.keyId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ customLimits: quotaDraft }),
+      });
+      if (res.ok) {
+        showToast(
+          `已更新「${item.companyName}」每日限额（预测 ${quotaDraft.forecast} / 巡检 ${quotaDraft.agents} / 副驾 ${quotaDraft.copilot}）`
+        );
+        setEditingQuotaKeyId(null);
+        await fetchAll();
+      } else {
+        showToast("更新限额失败", true);
+      }
+    } catch {
+      showToast("更新限额异常", true);
     }
   };
 
@@ -823,24 +852,103 @@ export default function AdminPage() {
                         </td>
                         <td className="px-4 py-3.5 font-mono text-[11px] text-[#a0a0a8]">
                           {k.todayUsage ? (
-                            <div className="flex flex-col items-start gap-1">
-                              <span className="tabular-nums">
-                                预测 {k.todayUsage.forecast}/{k.todayUsage.limits.forecast} · 巡检{" "}
-                                {k.todayUsage.agents}/{k.todayUsage.limits.agents} · 副驾{" "}
-                                {k.todayUsage.copilot}/{k.todayUsage.limits.copilot}
-                              </span>
-                              {(k.todayUsage.forecast > 0 ||
-                                k.todayUsage.agents > 0 ||
-                                k.todayUsage.copilot > 0) && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleResetDailyQuota(k)}
-                                  className="text-[10px] text-[#ceff00] underline-offset-2 hover:underline"
-                                >
-                                  重置今日次数
-                                </button>
-                              )}
-                            </div>
+                            editingQuotaKeyId === k.keyId ? (
+                              <div className="flex flex-col gap-1.5">
+                                <div className="flex items-center gap-1.5">
+                                  <label className="flex items-center gap-1 text-[10px]">
+                                    <span>预测</span>
+                                    <input
+                                      type="number"
+                                      min={0}
+                                      max={999}
+                                      value={quotaDraft.forecast}
+                                      onChange={(e) =>
+                                        setQuotaDraft((p) => ({
+                                          ...p,
+                                          forecast: Number(e.target.value),
+                                        }))
+                                      }
+                                      className="gd-input h-6 w-12 px-1.5 font-mono text-[11px]"
+                                    />
+                                  </label>
+                                  <label className="flex items-center gap-1 text-[10px]">
+                                    <span>巡检</span>
+                                    <input
+                                      type="number"
+                                      min={0}
+                                      max={999}
+                                      value={quotaDraft.agents}
+                                      onChange={(e) =>
+                                        setQuotaDraft((p) => ({
+                                          ...p,
+                                          agents: Number(e.target.value),
+                                        }))
+                                      }
+                                      className="gd-input h-6 w-12 px-1.5 font-mono text-[11px]"
+                                    />
+                                  </label>
+                                  <label className="flex items-center gap-1 text-[10px]">
+                                    <span>副驾</span>
+                                    <input
+                                      type="number"
+                                      min={0}
+                                      max={999}
+                                      value={quotaDraft.copilot}
+                                      onChange={(e) =>
+                                        setQuotaDraft((p) => ({
+                                          ...p,
+                                          copilot: Number(e.target.value),
+                                        }))
+                                      }
+                                      className="gd-input h-6 w-12 px-1.5 font-mono text-[11px]"
+                                    />
+                                  </label>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleSaveQuotaLimits(k)}
+                                    className="rounded bg-[#ceff00] px-2 py-0.5 text-[10px] font-semibold text-[#161618]"
+                                  >
+                                    保存上限
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditingQuotaKeyId(null)}
+                                    className="text-[10px] text-[#82828b] hover:text-[#ececee]"
+                                  >
+                                    取消
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="flex flex-col items-start gap-1">
+                                <span className="tabular-nums">
+                                  预测 {k.todayUsage.forecast}/{k.todayUsage.limits.forecast} · 巡检{" "}
+                                  {k.todayUsage.agents}/{k.todayUsage.limits.agents} · 副驾{" "}
+                                  {k.todayUsage.copilot}/{k.todayUsage.limits.copilot}
+                                </span>
+                                <div className="flex items-center gap-2.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleResetDailyQuota(k)}
+                                    className="rounded border border-[#29292e] bg-[#161618] px-2 py-0.5 text-[10px] text-[#ceff00] transition hover:border-[#ceff00]/50"
+                                  >
+                                    重置次数
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditingQuotaKeyId(k.keyId);
+                                      setQuotaDraft({ ...k.todayUsage!.limits });
+                                    }}
+                                    className="text-[10px] text-[#82828b] transition hover:text-[#ececee]"
+                                  >
+                                    调整上限
+                                  </button>
+                                </div>
+                              </div>
+                            )
                           ) : (
                             "-"
                           )}
