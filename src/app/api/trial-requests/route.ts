@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createTrialRequest, getPilotPolicy } from "@/lib/accessKeysStore";
+import {
+  createTrialRequest,
+  findDuplicateEmailStatus,
+  getPilotPolicy,
+} from "@/lib/accessKeysStore";
 import { approveAndDispatchTrialRequest, isValidEmail } from "@/lib/adminService";
 
 const recentSubmissions = new Map<string, number>();
@@ -110,6 +114,25 @@ export async function POST(request: NextRequest) {
         { error: "请至少填写有效的邮箱或微信/手机号" },
         { status: 400, headers: corsHeaders }
       );
+    }
+
+    if (isValidEmail(email)) {
+      const dup = findDuplicateEmailStatus(email);
+      if (dup === "active_key") {
+        return NextResponse.json(
+          {
+            error:
+              "该邮箱已开通试用账号，请直接查收邮件中的访问密钥登录；如忘记密钥请联系管理员。",
+          },
+          { status: 409, headers: corsHeaders }
+        );
+      }
+      if (dup === "pending_request") {
+        return NextResponse.json(
+          { error: "该邮箱已提交过试用申请，正在审核中，请勿重复提交。" },
+          { status: 409, headers: corsHeaders }
+        );
+      }
     }
 
     if (!companyName || companyName.length < 2) {

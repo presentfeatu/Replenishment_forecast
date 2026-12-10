@@ -292,6 +292,25 @@ export function listTrialRequests(): TrialRequestRecord[] {
   );
 }
 
+export function findDuplicateEmailStatus(
+  email: string
+): "active_key" | "pending_request" | null {
+  const normalized = email.trim().toLowerCase();
+  if (!normalized) return null;
+
+  const hasActiveKey = listAccessKeys().some(
+    (k) => k.email.trim().toLowerCase() === normalized && isRecordActive(k)
+  );
+  if (hasActiveKey) return "active_key";
+
+  const hasPending = listTrialRequests().some(
+    (r) => r.email.trim().toLowerCase() === normalized && r.status === "pending"
+  );
+  if (hasPending) return "pending_request";
+
+  return null;
+}
+
 export function createTrialRequest(input: {
   email: string;
   companyName: string;
