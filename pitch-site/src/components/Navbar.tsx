@@ -42,28 +42,52 @@ export function Navbar({ currentView, onNavigate, onQuickContact }: NavbarProps)
           </div>
         </button>
 
-        {/* Clean 3-page switcher in center */}
+        {/* Editorial hierarchy nav: primary Overview + divider + peer perspective views */}
         <nav
-          className="hidden items-center rounded-[8px] border border-[#29292e] bg-[#1d1d20] p-0.5 md:inline-flex"
+          className="hidden items-center gap-1 md:inline-flex"
           aria-label="页面导航"
         >
-          {VIEW_TABS.map((tab) => {
-            const active = currentView === tab.value;
-            return (
-              <button
-                key={tab.value}
-                type="button"
-                onClick={() => onNavigate(tab.value)}
-                className={`whitespace-nowrap rounded-[6px] px-3.5 py-1.5 text-xs font-medium transition-colors ${
-                  active
-                    ? 'bg-[#ceff00] font-semibold text-[#161618]'
-                    : 'text-[#a0a0a8] hover:text-[#ececee]'
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
+          <button
+            type="button"
+            onClick={() => onNavigate('overview')}
+            className={`relative whitespace-nowrap rounded-[6px] px-3 py-1.5 text-[13px] font-semibold transition-colors ${
+              currentView === 'overview'
+                ? 'text-[#ececee]'
+                : 'text-[#a0a0a8] hover:text-[#ececee]'
+            }`}
+          >
+            项目总览
+            {currentView === 'overview' && (
+              <span className="absolute right-3 bottom-0 left-3 h-[2px] rounded-full bg-[#ceff00]" />
+            )}
+          </button>
+
+          <span className="mx-1.5 h-3.5 w-px bg-[#29292e]" aria-hidden="true" />
+
+          <div className="inline-flex items-center gap-0.5 rounded-[7px] bg-[#1d1d20]/70 p-0.5">
+            {VIEW_TABS.filter((t) => t.value !== 'overview').map((tab) => {
+              const active = currentView === tab.value;
+              return (
+                <button
+                  key={tab.value}
+                  type="button"
+                  onClick={() => onNavigate(tab.value)}
+                  className={`relative whitespace-nowrap rounded-[5px] px-3 py-1 text-xs font-medium transition-colors ${
+                    active
+                      ? 'bg-[#26262a] text-[#ececee]'
+                      : 'text-[#82828b] hover:text-[#ececee]'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    {active && (
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#ceff00]" />
+                    )}
+                    {tab.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </nav>
 
         <div className="hidden shrink-0 items-center md:flex">
