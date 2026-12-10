@@ -22,10 +22,10 @@ test('calculateRoi computes single-store net profit using gross margin on recove
   // 8000 * 0.015 * 0.28 * 365 = 12264 (strictly gross margin, not top-line revenue)
   assert.equal(result.annualStockoutProfitPerStore, 12264);
   assert.equal(result.annualNetProfitTotal, 16425 + 12264);
-  assert.equal(result.monthlyFeePerStore, 299);
+  assert.equal(result.monthlyFeePerStore, 399);
   assert.equal(result.tierName, '单店标准 SaaS 版');
-  assert.equal(result.annualSaasCost, 299 * 12);
-  assert.ok(result.paybackDays !== null && result.paybackDays > 0 && result.paybackDays < 60);
+  assert.equal(result.annualSaasCost, 399 * 12);
+  assert.ok(result.paybackDays !== null && result.paybackDays > 0 && result.paybackDays < 90);
   assert.ok(result.roiMultiple > 5);
 });
 
