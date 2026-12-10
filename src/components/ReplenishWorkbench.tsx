@@ -78,7 +78,7 @@ import {
   X,
 } from "lucide-react";
 
-type TabKey = "workbench" | "agents" | "analytics" | "orders";
+type TabKey = "workbench" | "agents" | "analytics" | "orders" | "import";
 type FilterKey = "all" | "order" | "stockout" | "blocked" | "expiry" | "A";
 
 const SESSION_STORAGE_KEY = "opc_m1_03_session_v2";
@@ -107,6 +107,10 @@ const TAB_META: Record<TabKey, { title: string; subtitle: string }> = {
   orders: {
     title: "已确认订货单",
     subtitle: "采购记录审计 · 已实时回写在途库存",
+  },
+  import: {
+    title: "导入 Excel / 流水",
+    subtitle: "自有数据上传权限申请 · 主流平台一键示例体验",
   },
 };
 
@@ -190,7 +194,6 @@ export function ReplenishWorkbench() {
   const [savingSettings, setSavingSettings] = useState<boolean>(false);
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
   const [importOpen, setImportOpen] = useState<boolean>(false);
-  const [showImportGuide, setShowImportGuide] = useState<boolean>(false);
 
   const [runningAgents, setRunningAgents] = useState<boolean>(false);
   const [cityKey, setCityKey] = useState<string>("haikou");
@@ -1198,7 +1201,6 @@ export function ReplenishWorkbench() {
           setAiComparison(null);
         }
         setPage(1);
-        setShowImportGuide(false);
         showToast(`已切换至「${data.state.storeName}」`);
       }
     } finally {
@@ -1305,8 +1307,7 @@ export function ReplenishWorkbench() {
 
   const handleOpenImportModal = () => {
     if (!canUpload) {
-      setActiveTab("workbench");
-      setShowImportGuide(true);
+      setActiveTab("import");
       return;
     }
     setImportOpen(true);
@@ -1356,7 +1357,7 @@ export function ReplenishWorkbench() {
       setWorkflow(null);
       setAiComparison(null);
       setPage(1);
-      setShowImportGuide(false);
+      setActiveTab("workbench");
       const r = data.report;
       showToast(
         `导入完成：新增 ${r.skusAdded} SKU、更新 ${r.skusUpdated} SKU、合并 ${r.salesMerged} 条流水${
@@ -1718,7 +1719,6 @@ export function ReplenishWorkbench() {
                   key={item.key}
                   onClick={() => {
                     setActiveTab(item.key);
-                    setShowImportGuide(false);
                     setMobileMenuOpen(false);
                   }}
                   title={collapsed ? item.label : undefined}
@@ -1776,7 +1776,9 @@ export function ReplenishWorkbench() {
                   : undefined
               }
               className={`flex w-full items-center gap-2.5 rounded-[8px] border px-3 py-2 text-[13px] font-medium transition ${
-                canUpload
+                activeTab === "import"
+                  ? "border-[#ceff00] bg-[#ceff00] font-semibold text-[#161618]"
+                  : canUpload
                   ? "border-[#ceff00]/35 bg-[#ceff00]/[0.08] text-[#ceff00] hover:bg-[#ceff00]/15"
                   : "border-[#29292e] bg-[#161618] text-[#82828b] hover:border-[#383840] hover:text-[#a0a0a8]"
               } ${collapsed ? "justify-center" : ""}`}
@@ -1786,7 +1788,13 @@ export function ReplenishWorkbench() {
                 <span className="flex flex-1 items-center justify-between gap-1.5">
                   <span>导入 Excel / 流水</span>
                   {!canUpload && (
-                    <span className="rounded border border-[#f59e0b]/35 bg-[#f59e0b]/10 px-1.5 py-0.5 font-mono text-[10px] text-[#fbbf24]">
+                    <span
+                      className={`rounded border px-1.5 py-0.5 font-mono text-[10px] ${
+                        activeTab === "import"
+                          ? "border-[#161618]/25 bg-[#161618]/15 text-[#161618]"
+                          : "border-[#f59e0b]/35 bg-[#f59e0b]/10 text-[#fbbf24]"
+                      }`}
+                    >
                       需开放
                     </span>
                   )}
@@ -2017,7 +2025,7 @@ export function ReplenishWorkbench() {
         </header>
 
         {/* 核心工作台顶部：仅在已有 SKU 数据时展示精简版 3 步进度 + 气象 + KPI + 可折叠高级调参 */}
-        {activeTab === "workbench" && sessionLoaded && state.skus.length > 0 && !showImportGuide && (
+        {activeTab === "workbench" && sessionLoaded && state.skus.length > 0 && (
           <section className="w-full border-b border-[#29292e] bg-[#1d1d20]">
           <div className="mx-auto max-w-[1280px] space-y-5 px-6 py-6 sm:px-8">
             {/* 3 步极简流程进度条 */}
@@ -2314,22 +2322,10 @@ export function ReplenishWorkbench() {
             </div>
           )}
 
-          {activeTab === "workbench" && sessionLoaded && (state.skus.length === 0 || showImportGuide) && (
+          {sessionLoaded &&
+            (activeTab === "import" ||
+              (activeTab === "workbench" && state.skus.length === 0)) && (
             <section className="mx-auto max-w-4xl space-y-6">
-              {showImportGuide && state.skus.length > 0 && (
-                <div className="flex items-center justify-between rounded-[10px] border border-[#29292e] bg-[#1d1d20] px-4 py-2.5 text-xs">
-                  <span className="text-[#a0a0a8]">
-                    当前仓库「<strong className="text-[#ececee]">{state.storeName}</strong>」已有 {state.skus.length} 个 SKU 数据
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setShowImportGuide(false)}
-                    className="gd-btn-secondary px-3 py-1 text-xs text-[#ceff00] hover:border-[#ceff00]/50"
-                  >
-                    返回补货工作台
-                  </button>
-                </div>
-              )}
               {/* 顶部 3 步指引条 */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div className="rounded-[12px] border border-[#ceff00]/60 bg-[#ceff00]/[0.06] p-4">
@@ -2517,7 +2513,7 @@ export function ReplenishWorkbench() {
             </section>
           )}
 
-          {activeTab === "workbench" && sessionLoaded && state.skus.length > 0 && !showImportGuide && (
+          {activeTab === "workbench" && sessionLoaded && state.skus.length > 0 && (
             <section className="apple-card overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#29292e] px-6 py-4">
                 <div className="flex flex-wrap gap-2">
@@ -3045,7 +3041,7 @@ export function ReplenishWorkbench() {
       </div>
 
       {/* 底部磨砂悬浮下单栏（仅在有商品数据时显示） */}
-      {activeTab === "workbench" && sessionLoaded && state.skus.length > 0 && !showImportGuide && (
+      {activeTab === "workbench" && sessionLoaded && state.skus.length > 0 && (
         <div
           className={`apple-frosted fixed right-0 bottom-0 left-0 z-30 border-t border-black/[0.08] transition-[left] duration-200 ${
             sidebarCollapsed ? "lg:left-[72px]" : "lg:left-[252px]"
