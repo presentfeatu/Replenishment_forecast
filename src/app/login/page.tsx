@@ -531,15 +531,6 @@ export default function LoginPage() {
       {/* Minimal Hairline Footer */}
       <footer className="border-t border-[#29292e] py-4 text-center font-mono text-[11px] text-[#82828b]">
         <span>鲜算补货 FRESHCAST</span>
-        <span className="mx-2 text-[#29292e]">|</span>
-        <a
-          href="https://beian.miit.gov.cn/"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="transition hover:text-[#ececee]"
-        >
-          粤ICP备2026147530号
-        </a>
       </footer>
     </div>
   );

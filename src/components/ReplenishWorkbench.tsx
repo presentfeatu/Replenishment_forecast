@@ -1700,18 +1700,6 @@ export function ReplenishWorkbench() {
           )}
           {!collapsed && <span>{runningAgents ? "AI 店助巡检中…" : "让 AI 店助巡检全仓"}</span>}
         </button>
-        {!collapsed && (
-          <div className="mt-2.5 text-center">
-            <a
-              href="https://beian.miit.gov.cn/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[11px] font-normal tracking-[-0.12px] text-[#82828b] transition hover:text-[#ececee]"
-            >
-              粤ICP备2026147530号
-            </a>
-          </div>
-        )}
       </div>
     </div>
   );
