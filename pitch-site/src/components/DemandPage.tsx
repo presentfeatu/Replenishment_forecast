@@ -58,7 +58,7 @@ export function DemandPage({
               </span>
             </h1>
             <p className="mt-4 text-sm leading-relaxed text-[#a0a0a8] sm:text-base">
-              专为即时零售闪电仓仓主、区域本土便利店连锁及 OPC 企业需求方整理：聚焦一线报损与极端波动解法、已交付 V1 实机能力、单店 ROI 测算与零风险影子试点方案。
+              专为即时零售闪电仓仓主、区域本土便利店连锁及 OPC 企业需求方整理：聚焦一线报损与极端波动解法、已就绪 V1 实机能力、单店 ROI 测算与零风险影子试点方案。
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <button

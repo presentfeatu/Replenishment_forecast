@@ -139,7 +139,7 @@ export function TechEvolutionSection({ lens }: TechEvolutionSectionProps) {
                 <thead>
                   <tr className="border-b border-[#29292e] font-mono text-[11px] uppercase text-[#82828b]">
                     <th className="pb-2.5 font-medium">演进维度</th>
-                    <th className="pb-2.5 font-medium">V1 冷启动（已交付）</th>
+                    <th className="pb-2.5 font-medium">V1 冷启动（已就绪）</th>
                     <th className="pb-2.5 font-semibold text-[#ceff00]">V2 规模化（试点后）</th>
                   </tr>
                 </thead>

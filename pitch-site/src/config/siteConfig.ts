@@ -28,7 +28,7 @@ export const SITE_CONFIG = {
 
   /** 联系方式与可选表单中转端点（请上线前替换为真实信息） */
   contact: {
-    wechatId: 'Reason20230106', // TODO: 替换为你的真实微信号
+    wechatId: 'FreshCast', // TODO: 替换为你的真实微信号
     email: 'wangziyang192@gmail.com', // TODO: 替换为你的真实邮箱
     phoneDisplay: '13514518630（预约后提供直联）',
     city: '海南（海口/三亚样本试点）· 全国可远程接入',
@@ -71,7 +71,7 @@ export const SITE_CONFIG = {
 
   /** 投资人通道：当前阶段与融资/资源诉求（可按需修改） */
   financing: {
-    stage: '种子轮 / 天使轮前（V1 已交付，启动首批闪电仓 & 区域连锁影子试点）',
+    stage: '种子轮 / 天使轮前（V1 已就绪，启动首批闪电仓 & 区域连锁影子试点）',
     targetFunding: '开放早期种子资金沟通（具体额度面议）',
     fundUsage:
       '40% 专用时序模型与台风/潮汐极端场景引擎研发 · 35% 首批 10–30 家闪电仓与本土连锁样板接入 · 25% POS 生态渠道拓展',

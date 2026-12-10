@@ -255,7 +255,7 @@ export function OverviewPage({ onNavigate, onApplyPilot }: OverviewPageProps) {
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#ceff00]" />
-                    <span>已交付 V1 三层架构实证（在途防重拦截 + 临期组合出清）</span>
+                    <span>V1 已就绪三层架构实证（在途防重拦截 + 临期组合出清）</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#ceff00]" />
