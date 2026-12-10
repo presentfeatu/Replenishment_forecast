@@ -2153,54 +2153,6 @@ export function ReplenishWorkbench() {
               </button>
             </div>
 
-            {/* 当日真实气象 + AI 预测 vs 银豹公式对比 */}
-            <RealWeatherForecastBar
-              cityKey={cityKey}
-              weather={weather}
-              loadingWeather={loadingWeather}
-              locatingWeather={locatingWeather}
-              runningForecast={runningForecast}
-              runningAgents={runningAgents}
-              comparison={aiComparison}
-              orderBasis={orderBasis}
-              scenarioLabel={SCENARIOS[scenario].shortLabel}
-              scenarioMode={scenarioMode}
-              overrideCount={overrides.length}
-              lastForecastRunAt={automation.lastForecastRunAt}
-              forecastQuota={
-                aiQuota
-                  ? { ...aiQuota.forecast, unlimited: aiQuota.unlimited }
-                  : null
-              }
-              onChangeCity={(nextCity) => {
-                setCityKey(nextCity);
-                if (nextCity !== "geo") {
-                  setGeoCoords(null);
-                  try {
-                    localStorage.removeItem("opc_geo_coords");
-                  } catch {
-                    // ignore
-                  }
-                  void loadRealWeather(nextCity, true);
-                } else if (geoCoords) {
-                  void loadRealWeather("geo", true, geoCoords);
-                }
-                setAiComparison(null);
-                setOrderBasis("formula");
-              }}
-              onLocateWeather={handleLocateWeather}
-              onRefreshWeather={() => loadRealWeather(cityKey, false, geoCoords)}
-              onRunAiForecast={() => void handleRunAiForecast()}
-              onChangeOrderBasis={(basis) => {
-                setOrderBasis(basis);
-                showToast(
-                  basis === "ai"
-                    ? "已切换为采纳 AI 真实气象预测箱数下单。"
-                    : "已切换为采纳银豹公式参考箱数下单。"
-                );
-              }}
-            />
-
             {/* 可折叠高级设置：仅聚焦今日经营情景（需求强度）与突发特殊情况调参 */}
             <div className="border-y border-[#29292e] py-3">
               <button
@@ -2327,6 +2279,54 @@ export function ReplenishWorkbench() {
                 </div>
               )}
             </div>
+
+            {/* 当日真实气象 + AI 预测 vs 银豹公式对比 */}
+            <RealWeatherForecastBar
+              cityKey={cityKey}
+              weather={weather}
+              loadingWeather={loadingWeather}
+              locatingWeather={locatingWeather}
+              runningForecast={runningForecast}
+              runningAgents={runningAgents}
+              comparison={aiComparison}
+              orderBasis={orderBasis}
+              scenarioLabel={SCENARIOS[scenario].shortLabel}
+              scenarioMode={scenarioMode}
+              overrideCount={overrides.length}
+              lastForecastRunAt={automation.lastForecastRunAt}
+              forecastQuota={
+                aiQuota
+                  ? { ...aiQuota.forecast, unlimited: aiQuota.unlimited }
+                  : null
+              }
+              onChangeCity={(nextCity) => {
+                setCityKey(nextCity);
+                if (nextCity !== "geo") {
+                  setGeoCoords(null);
+                  try {
+                    localStorage.removeItem("opc_geo_coords");
+                  } catch {
+                    // ignore
+                  }
+                  void loadRealWeather(nextCity, true);
+                } else if (geoCoords) {
+                  void loadRealWeather("geo", true, geoCoords);
+                }
+                setAiComparison(null);
+                setOrderBasis("formula");
+              }}
+              onLocateWeather={handleLocateWeather}
+              onRefreshWeather={() => loadRealWeather(cityKey, false, geoCoords)}
+              onRunAiForecast={() => void handleRunAiForecast()}
+              onChangeOrderBasis={(basis) => {
+                setOrderBasis(basis);
+                showToast(
+                  basis === "ai"
+                    ? "已切换为采纳 AI 真实气象预测箱数下单。"
+                    : "已切换为采纳银豹公式参考箱数下单。"
+                );
+              }}
+            />
 
             {/* 4 张 KPI 概览卡 */}
             <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
