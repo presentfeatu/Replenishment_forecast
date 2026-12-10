@@ -11,6 +11,7 @@ export async function GET(request: NextRequest) {
   let email = "";
   let platform = "qianniuhua";
   let allowUpload = false;
+  let uploadRequested = false;
 
   if (session.role === "admin") {
     companyName = "管理员控制台";
@@ -22,6 +23,7 @@ export async function GET(request: NextRequest) {
       email = rec.email;
       platform = rec.platform;
       allowUpload = Boolean(rec.allowUpload);
+      uploadRequested = Boolean(rec.uploadRequestedAt) && !rec.allowUpload;
     }
   }
 
@@ -34,5 +36,6 @@ export async function GET(request: NextRequest) {
     email,
     platform,
     allowUpload,
+    uploadRequested,
   });
 }

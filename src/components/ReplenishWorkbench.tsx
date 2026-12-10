@@ -68,6 +68,7 @@ import {
   Plus,
   RotateCcw,
   Search,
+  Send,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
@@ -142,6 +143,8 @@ export function ReplenishWorkbench() {
   // 多租户与多仓状态
   const [sessionRole, setSessionRole] = useState<"admin" | "tenant" | "demo">("demo");
   const [allowUpload, setAllowUpload] = useState<boolean>(false);
+  const [uploadRequested, setUploadRequested] = useState<boolean>(false);
+  const [requestingUpload, setRequestingUpload] = useState<boolean>(false);
   const canUpload = sessionRole === "admin" || allowUpload;
   const [companyName, setCompanyName] = useState<string>("公共演示环境 (D03)");
   const [editingCompanyName, setEditingCompanyName] = useState<boolean>(false);
@@ -265,6 +268,7 @@ export function ReplenishWorkbench() {
           const role = sess.role as "admin" | "tenant" | "demo";
           setSessionRole(role);
           setAllowUpload(role === "admin" || Boolean(sess.allowUpload));
+          setUploadRequested(Boolean(sess.uploadRequested));
           if (sess.companyName) setCompanyName(sess.companyName);
 
           if (role === "demo") {
@@ -1141,11 +1145,32 @@ export function ReplenishWorkbench() {
   const handleOpenImportModal = () => {
     if (!canUpload) {
       showToast(
-        "非常抱歉！上传自有表格并运行 AI 预测会产生真实模型 Token 消耗，受限于当前运营资金暂默认关闭。如需试用，请联系管理员为您开放权限。"
+        "非常抱歉！上传自有表格并运行 AI 预测会产生真实模型 Token 消耗，受限于当前运营资金暂默认关闭。如需试用，请点击「申请开通上传权限」通知管理员。"
       );
       return;
     }
     setImportOpen(true);
+  };
+
+  const handleRequestUploadAccess = async () => {
+    if (requestingUpload || uploadRequested) return;
+    setRequestingUpload(true);
+    try {
+      const res = await fetch("/api/tenant/upload-request", {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || "提交申请失败", true);
+        return;
+      }
+      setUploadRequested(true);
+      showToast("已向管理员提交自有上传权限申请，审核开放后刷新页面即可使用");
+    } catch {
+      showToast("网络异常，申请提交失败", true);
+    } finally {
+      setRequestingUpload(false);
+    }
   };
 
   const handleImportExcelBatches = async (payload: ImportedWarehousePayload) => {
@@ -2188,19 +2213,44 @@ export function ReplenishWorkbench() {
                     </button>
                   ) : (
                     <>
-                      <button
-                        type="button"
-                        onClick={handleOpenImportModal}
-                        className="inline-flex h-11 cursor-not-allowed items-center gap-2.5 rounded-[8px] border border-[#29292e] bg-[#161618] px-6 text-sm font-medium text-[#82828b] transition hover:border-[#383840]"
-                      >
-                        <Upload className="h-4 w-4 text-[#6b6b74]" />
-                        <span>上传自有 Excel / CSV 表格</span>
-                        <span className="rounded-full border border-[#f59e0b]/40 bg-[#f59e0b]/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#fbbf24]">
-                          需联系管理员开放
-                        </span>
-                      </button>
+                      <div className="flex flex-wrap items-center justify-center gap-2.5">
+                        <button
+                          type="button"
+                          onClick={handleOpenImportModal}
+                          className="inline-flex h-11 cursor-not-allowed items-center gap-2.5 rounded-[8px] border border-[#29292e] bg-[#161618] px-5 text-sm font-medium text-[#82828b] transition hover:border-[#383840]"
+                        >
+                          <Upload className="h-4 w-4 text-[#6b6b74]" />
+                          <span>上传自有 Excel / CSV 表格</span>
+                          <span className="rounded-full border border-[#f59e0b]/40 bg-[#f59e0b]/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#fbbf24]">
+                            需联系管理员开放
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={uploadRequested || requestingUpload}
+                          onClick={handleRequestUploadAccess}
+                          className={`inline-flex h-11 items-center gap-1.5 rounded-[8px] px-5 text-sm font-semibold transition ${
+                            uploadRequested
+                              ? "border border-[#22c55e]/40 bg-[#22c55e]/10 text-[#4ade80]"
+                              : "bg-[#ceff00] text-[#161618] hover:bg-[#d9ff33]"
+                          }`}
+                        >
+                          {requestingUpload ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : uploadRequested ? (
+                            <CheckCircle2 className="h-4 w-4" />
+                          ) : (
+                            <Send className="h-3.5 w-3.5" />
+                          )}
+                          <span>
+                            {uploadRequested
+                              ? "已提交申请 · 等待管理员开放"
+                              : "申请使用"}
+                          </span>
+                        </button>
+                      </div>
                       <p className="max-w-xl text-xs leading-relaxed text-[#82828b]">
-                        非常抱歉：上传自有数据并触发 AI 预测会产生真实模型 Token 消耗，受限于当前项目资金暂默认关闭。如需试用真实数据，请联系管理员为您单独开放；当前可免费点击下方任一平台「一键体验示例」。
+                        非常抱歉：上传自有数据并触发 AI 预测会产生真实模型 Token 消耗，受限于当前项目资金暂默认关闭。如需试用真实数据，请点击「申请使用」通知管理员为您单独开放；当前可免费点击下方任一平台「一键体验示例」。
                       </p>
                     </>
                   )}

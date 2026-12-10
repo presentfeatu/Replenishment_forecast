@@ -15,6 +15,7 @@ export interface AccessKeyRecord {
   keyPreview: string;
   status: "active" | "revoked";
   allowUpload?: boolean;
+  uploadRequestedAt?: string | null;
   expiresAt: string | null;
   createdAt: string;
   lastLoginAt: string | null;
@@ -160,6 +161,7 @@ export function createAccessKey(input: {
     keyPreview: maskKeyPreview(plaintextKey),
     status: "active",
     allowUpload: false,
+    uploadRequestedAt: null,
     expiresAt,
     createdAt: now.toISOString(),
     lastLoginAt: null,
@@ -223,7 +225,23 @@ export function setAccessKeyUploadPermission(
   const keys = listAccessKeys();
   const idx = keys.findIndex((k) => k.keyId === keyId);
   if (idx === -1) return null;
-  keys[idx] = { ...keys[idx], allowUpload: Boolean(allowUpload) };
+  keys[idx] = {
+    ...keys[idx],
+    allowUpload: Boolean(allowUpload),
+    uploadRequestedAt: allowUpload ? null : keys[idx].uploadRequestedAt ?? null,
+  };
+  atomicWriteJson(getAccessKeysFile(), keys);
+  return keys[idx];
+}
+
+export function requestAccessKeyUpload(keyId: string): AccessKeyRecord | null {
+  const keys = listAccessKeys();
+  const idx = keys.findIndex((k) => k.keyId === keyId);
+  if (idx === -1) return null;
+  keys[idx] = {
+    ...keys[idx],
+    uploadRequestedAt: new Date().toISOString(),
+  };
   atomicWriteJson(getAccessKeysFile(), keys);
   return keys[idx];
 }

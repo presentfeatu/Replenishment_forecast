@@ -50,6 +50,7 @@ interface AccessKeyItem {
   keyPreview: string;
   status: "active" | "revoked";
   allowUpload?: boolean;
+  uploadRequestedAt?: string | null;
   expiresAt: string | null;
   createdAt: string;
   lastLoginAt: string | null;
@@ -381,6 +382,9 @@ export default function AdminPage() {
 
   const pendingCount = requests.filter((r) => r.status === "pending").length;
   const activeKeyCount = keys.filter((k) => k.status === "active").length;
+  const uploadRequestCount = keys.filter(
+    (k) => Boolean(k.uploadRequestedAt) && !k.allowUpload
+  ).length;
 
   return (
     <div className="min-h-dvh bg-[#161618] text-[#ececee]">
@@ -501,7 +505,14 @@ export default function AdminPage() {
         <div className="mt-6 flex flex-wrap gap-1.5 rounded-[10px] border border-[#29292e] bg-[#1d1d20] p-1">
           {[
             { id: "requests" as const, label: `试用申请审批 (${pendingCount})`, icon: Mail },
-            { id: "keys" as const, label: `已发密钥管理 (${keys.length})`, icon: KeyRound },
+            {
+              id: "keys" as const,
+              label:
+                uploadRequestCount > 0
+                  ? `已发密钥管理 (${keys.length} · ${uploadRequestCount} 申请上传)`
+                  : `已发密钥管理 (${keys.length})`,
+              icon: KeyRound,
+            },
             { id: "system" as const, label: "全局大模型 & SMTP 邮件", icon: Settings2 },
           ].map((t) => {
             const Icon = t.icon;
@@ -787,22 +798,39 @@ export default function AdminPage() {
                             : "尚未登录"}
                         </td>
                         <td className="px-4 py-3.5">
-                          <button
-                            type="button"
-                            onClick={() => handleToggleUploadPermission(k)}
-                            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[11px] font-medium transition ${
-                              k.allowUpload
-                                ? "border-[#ceff00]/45 bg-[#ceff00]/10 text-[#ceff00] hover:bg-[#ceff00]/20"
-                                : "border-[#29292e] bg-[#161618] text-[#82828b] hover:border-[#3c3c44] hover:text-[#ececee]"
-                            }`}
-                          >
-                            <span
-                              className={`h-1.5 w-1.5 rounded-full ${
-                                k.allowUpload ? "bg-[#ceff00]" : "bg-[#4d4d55]"
+                          <div className="flex flex-col items-start gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleUploadPermission(k)}
+                              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[11px] font-medium transition ${
+                                k.allowUpload
+                                  ? "border-[#ceff00]/45 bg-[#ceff00]/10 text-[#ceff00] hover:bg-[#ceff00]/20"
+                                  : k.uploadRequestedAt
+                                  ? "border-[#f59e0b]/55 bg-[#f59e0b]/15 text-[#fbbf24] hover:bg-[#f59e0b]/25"
+                                  : "border-[#29292e] bg-[#161618] text-[#82828b] hover:border-[#3c3c44] hover:text-[#ececee]"
                               }`}
-                            />
-                            {k.allowUpload ? "已开放" : "已关闭"}
-                          </button>
+                            >
+                              <span
+                                className={`h-1.5 w-1.5 rounded-full ${
+                                  k.allowUpload
+                                    ? "bg-[#ceff00]"
+                                    : k.uploadRequestedAt
+                                    ? "bg-[#fbbf24]"
+                                    : "bg-[#4d4d55]"
+                                }`}
+                              />
+                              {k.allowUpload
+                                ? "已开放"
+                                : k.uploadRequestedAt
+                                ? "申请开放中 · 点击开放"
+                                : "已关闭"}
+                            </button>
+                            {k.uploadRequestedAt && !k.allowUpload && (
+                              <span className="font-mono text-[10px] text-[#fbbf24]/80">
+                                {k.uploadRequestedAt.slice(0, 16).replace("T", " ")} 提交申请
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td className="px-4 py-3.5">
                           {k.status === "active" ? (
