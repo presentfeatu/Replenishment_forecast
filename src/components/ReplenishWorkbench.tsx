@@ -190,6 +190,7 @@ export function ReplenishWorkbench() {
   const [savingSettings, setSavingSettings] = useState<boolean>(false);
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
   const [importOpen, setImportOpen] = useState<boolean>(false);
+  const [showImportGuide, setShowImportGuide] = useState<boolean>(false);
 
   const [runningAgents, setRunningAgents] = useState<boolean>(false);
   const [cityKey, setCityKey] = useState<string>("haikou");
@@ -1197,6 +1198,7 @@ export function ReplenishWorkbench() {
           setAiComparison(null);
         }
         setPage(1);
+        setShowImportGuide(false);
         showToast(`已切换至「${data.state.storeName}」`);
       }
     } finally {
@@ -1303,9 +1305,8 @@ export function ReplenishWorkbench() {
 
   const handleOpenImportModal = () => {
     if (!canUpload) {
-      showToast(
-        "非常抱歉！上传自有表格并运行 AI 预测会产生真实模型 Token 消耗，受限于当前运营资金暂默认关闭。如需试用，请点击「申请开通上传权限」通知管理员。"
-      );
+      setActiveTab("workbench");
+      setShowImportGuide(true);
       return;
     }
     setImportOpen(true);
@@ -1355,6 +1356,7 @@ export function ReplenishWorkbench() {
       setWorkflow(null);
       setAiComparison(null);
       setPage(1);
+      setShowImportGuide(false);
       const r = data.report;
       showToast(
         `导入完成：新增 ${r.skusAdded} SKU、更新 ${r.skusUpdated} SKU、合并 ${r.salesMerged} 条流水${
@@ -1716,6 +1718,7 @@ export function ReplenishWorkbench() {
                   key={item.key}
                   onClick={() => {
                     setActiveTab(item.key);
+                    setShowImportGuide(false);
                     setMobileMenuOpen(false);
                   }}
                   title={collapsed ? item.label : undefined}
@@ -2014,7 +2017,7 @@ export function ReplenishWorkbench() {
         </header>
 
         {/* 核心工作台顶部：仅在已有 SKU 数据时展示精简版 3 步进度 + 气象 + KPI + 可折叠高级调参 */}
-        {activeTab === "workbench" && sessionLoaded && state.skus.length > 0 && (
+        {activeTab === "workbench" && sessionLoaded && state.skus.length > 0 && !showImportGuide && (
           <section className="w-full border-b border-[#29292e] bg-[#1d1d20]">
           <div className="mx-auto max-w-[1280px] space-y-5 px-6 py-6 sm:px-8">
             {/* 3 步极简流程进度条 */}
@@ -2311,8 +2314,22 @@ export function ReplenishWorkbench() {
             </div>
           )}
 
-          {activeTab === "workbench" && sessionLoaded && state.skus.length === 0 && (
+          {activeTab === "workbench" && sessionLoaded && (state.skus.length === 0 || showImportGuide) && (
             <section className="mx-auto max-w-4xl space-y-6">
+              {showImportGuide && state.skus.length > 0 && (
+                <div className="flex items-center justify-between rounded-[10px] border border-[#29292e] bg-[#1d1d20] px-4 py-2.5 text-xs">
+                  <span className="text-[#a0a0a8]">
+                    当前仓库「<strong className="text-[#ececee]">{state.storeName}</strong>」已有 {state.skus.length} 个 SKU 数据
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowImportGuide(false)}
+                    className="gd-btn-secondary px-3 py-1 text-xs text-[#ceff00] hover:border-[#ceff00]/50"
+                  >
+                    返回补货工作台
+                  </button>
+                </div>
+              )}
               {/* 顶部 3 步指引条 */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div className="rounded-[12px] border border-[#ceff00]/60 bg-[#ceff00]/[0.06] p-4">
@@ -2500,7 +2517,7 @@ export function ReplenishWorkbench() {
             </section>
           )}
 
-          {activeTab === "workbench" && sessionLoaded && state.skus.length > 0 && (
+          {activeTab === "workbench" && sessionLoaded && state.skus.length > 0 && !showImportGuide && (
             <section className="apple-card overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#29292e] px-6 py-4">
                 <div className="flex flex-wrap gap-2">
@@ -3028,7 +3045,7 @@ export function ReplenishWorkbench() {
       </div>
 
       {/* 底部磨砂悬浮下单栏（仅在有商品数据时显示） */}
-      {activeTab === "workbench" && sessionLoaded && state.skus.length > 0 && (
+      {activeTab === "workbench" && sessionLoaded && state.skus.length > 0 && !showImportGuide && (
         <div
           className={`apple-frosted fixed right-0 bottom-0 left-0 z-30 border-t border-black/[0.08] transition-[left] duration-200 ${
             sidebarCollapsed ? "lg:left-[72px]" : "lg:left-[252px]"
