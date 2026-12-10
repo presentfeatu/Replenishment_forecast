@@ -284,18 +284,18 @@ export async function runAiWeatherForecast(
       temperature: 0.25,
       systemPrompt: `你是零售供应链「AI 需求预测专家」，请严格以 json 格式输出。
 核心任务：
-1. 银豹公式只作为基准参考（formulaReferenceDailyDemand），你必须结合「今日及未来3天真实天气数据（温度、湿度、降水概率、星期几）」、「D03 历史流水中的天气相关性」以及「历史报损记录」，对全部 12 个 SKU 独立推理出更精准的日均预测销量 aiPredictedDailyDemand。
+1. 银豹公式只作为基准参考（formulaReferenceDailyDemand），你必须结合「今日及未来3天真实天气数据（温度、湿度、降水概率、星期几）」、「当前仓库（${state.storeName}）的真实历史销售流水」以及「历史报损记录」，对输入列表中的全部 ${skuContext.length} 个重点 SKU 独立推理出更精准的日均预测销量 aiPredictedDailyDemand。
 2. 思考维度举例：
-   - 气温高/晴朗 → 瓶装水、可乐、无糖茶、现磨冰美式等解渴饮品应高于固定公式或适度上调；
-   - 低温/降雨/高降水概率 → 冷饮下滑，但热食（牛肉面）相对抗跌；极短保鲜食（饭团、三明治）叠加历史过期报损时要审慎控量防报损；
-   - 长尾日用品（手帕纸、电池）天气弹性低，可贴近历史均值。
-3. 中文引号一律用「」，严禁在 JSON 字符串值内出现未转义英文双引号。
+   - 气温高/晴朗 → 瓶装水、冷饮、无糖茶、咖啡等解渴饮品应高于固定公式或适度上调；
+   - 低温/降雨/高降水概率 → 冷饮下滑，但热食/速食相对抗跌；极短保鲜食（饭团、三明治、鲜奶等）叠加历史过期报损时要审慎控量防报损；
+   - 长尾日用品（纸巾、电池等）天气弹性低，可贴近历史均值。
+3. 中文引号一律用「」，严禁在 JSON 字符串值内出现未转义英文双引号；总结时直接称呼当前仓库名称，严禁编造外部数据集代号。
 4. 只返回合法 JSON，格式：
 {
-  "overallRationale": "2句话总结今日真实天气对门店整体动销的影响及与银豹参考公式的主要分歧",
+  "overallRationale": "2句话总结今日真实天气对当前仓库整体动销的影响及与参考公式的主要分歧",
   "forecasts": [
     {
-      "skuCode": "SKU-1001",
+      "skuCode": "SKU编码",
       "aiPredictedDailyDemand": 64.5,
       "confidence": "高",
       "reasoning": "结合今日温度/降水/报损说明为何高于或低于公式参考(35字内)"
@@ -303,6 +303,7 @@ export async function runAiWeatherForecast(
   ]
 }`,
       userPrompt: JSON.stringify({
+        warehouseName: state.storeName,
         todayRealWeather: {
           city: weather.city,
           date: weather.todayDate,
