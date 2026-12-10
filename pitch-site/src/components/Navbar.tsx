@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Menu, X, ArrowUpRight } from 'lucide-react';
+import { Menu, X, ArrowUpRight, Sparkles } from 'lucide-react';
 import type { PageView } from '../types/audience';
 import { SITE_CONFIG } from '../config/siteConfig';
 
@@ -102,10 +102,11 @@ export function Navbar({ currentView, onNavigate, onQuickContact }: NavbarProps)
             href={SITE_CONFIG.contact.workbenchUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 whitespace-nowrap rounded-[7px] border border-[#2e2e34] bg-[#1d1d20]/80 px-3 py-1.5 text-xs font-medium text-[#ececee] transition-colors hover:border-[#ceff00]/60 hover:text-[#ceff00]"
+            className="group inline-flex items-center gap-1.5 whitespace-nowrap rounded-[8px] bg-[#ceff00] px-3.5 py-1.5 text-xs font-bold text-[#161618] ring-2 ring-[#ceff00]/15 transition-all hover:bg-[#d9ff33] hover:ring-[#ceff00]/30"
           >
-            <span>进入工作台</span>
-            <ArrowUpRight className="h-3.5 w-3.5 text-[#82828b]" />
+            <Sparkles className="h-3.5 w-3.5 shrink-0" />
+            <span>试跑 AI 工作台</span>
+            <ArrowUpRight className="h-3.5 w-3.5 shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
           </a>
         </div>
 
@@ -159,9 +160,10 @@ export function Navbar({ currentView, onNavigate, onQuickContact }: NavbarProps)
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => setMobileOpen(false)}
-                className="flex items-center justify-center gap-1 rounded-[8px] border border-[#ceff00]/40 bg-[#ceff00]/10 py-2 text-xs font-semibold text-[#ceff00]"
+                className="flex items-center justify-center gap-1.5 rounded-[8px] bg-[#ceff00] py-2 text-xs font-bold text-[#161618] ring-2 ring-[#ceff00]/15"
               >
-                <span>进入工作台</span>
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>试跑 AI 工作台</span>
                 <ArrowUpRight className="h-3.5 w-3.5" />
               </a>
             </div>
