@@ -67,14 +67,26 @@ export function Navbar({ currentView, onNavigate, onQuickContact }: NavbarProps)
         </nav>
 
         <div className="hidden shrink-0 items-center md:flex">
-          <button
-            type="button"
-            onClick={onQuickContact}
-            className="inline-flex items-center gap-1 whitespace-nowrap rounded-[8px] border border-[#29292e] bg-[#1d1d20] px-3.5 py-1.5 text-xs font-medium text-[#ececee] transition-colors hover:border-[#ceff00] hover:text-[#ceff00]"
-          >
-            <span>预约对接</span>
-            <ArrowUpRight className="h-3.5 w-3.5" />
-          </button>
+          {currentView === 'overview' ? (
+            <a
+              href={SITE_CONFIG.contact.workbenchUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 whitespace-nowrap rounded-[8px] border border-[#29292e] bg-[#1d1d20] px-3.5 py-1.5 text-xs font-medium text-[#ececee] transition-colors hover:border-[#ceff00] hover:text-[#ceff00]"
+            >
+              <span>进入工作台</span>
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </a>
+          ) : (
+            <button
+              type="button"
+              onClick={onQuickContact}
+              className="inline-flex items-center gap-1 whitespace-nowrap rounded-[8px] border border-[#29292e] bg-[#1d1d20] px-3.5 py-1.5 text-xs font-medium text-[#ececee] transition-colors hover:border-[#ceff00] hover:text-[#ceff00]"
+            >
+              <span>预约对接</span>
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
 
         <button
@@ -111,17 +123,30 @@ export function Navbar({ currentView, onNavigate, onQuickContact }: NavbarProps)
                 </button>
               );
             })}
-            <button
-              type="button"
-              onClick={() => {
-                setMobileOpen(false);
-                onQuickContact();
-              }}
-              className="mt-1 flex items-center justify-center gap-1 rounded-[8px] border border-[#ceff00]/40 bg-[#ceff00]/10 py-2 text-xs font-semibold text-[#ceff00]"
-            >
-              <span>直接预约对接</span>
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </button>
+            {currentView === 'overview' ? (
+              <a
+                href={SITE_CONFIG.contact.workbenchUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setMobileOpen(false)}
+                className="mt-1 flex items-center justify-center gap-1 rounded-[8px] border border-[#ceff00]/40 bg-[#ceff00]/10 py-2 text-xs font-semibold text-[#ceff00]"
+              >
+                <span>进入工作台</span>
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </a>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileOpen(false);
+                  onQuickContact();
+                }}
+                className="mt-1 flex items-center justify-center gap-1 rounded-[8px] border border-[#ceff00]/40 bg-[#ceff00]/10 py-2 text-xs font-semibold text-[#ceff00]"
+              >
+                <span>直接预约对接</span>
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
         </div>
       )}

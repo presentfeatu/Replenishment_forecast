@@ -38,6 +38,7 @@ export const SITE_CONFIG = {
      */
     leadEndpointUrl: `${API_BASE_URL}/api/trial-requests`,
     pilotProgressUrl: `${API_BASE_URL}/api/pilot-progress`,
+    workbenchUrl: API_BASE_URL,
   },
 
   /** 商业化定价梯队参数（同时被 ROI 测算器与商业模式板块复用） */
