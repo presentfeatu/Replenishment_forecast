@@ -485,7 +485,11 @@ export function ReplenishWorkbench() {
     async (
       comparisonToUse: AiForecastComparisonResult | null,
       weatherToUse: RealWeatherData | null,
-      options?: { switchToAgentsTab?: boolean; silentToast?: boolean }
+      options?: {
+        switchToAgentsTab?: boolean;
+        silentToast?: boolean;
+        skipAutoPush?: boolean;
+      }
     ): Promise<MultiAgentWorkflowResult | null> => {
       setRunningAgents(true);
       try {
@@ -527,12 +531,46 @@ export function ReplenishWorkbench() {
         if (options?.switchToAgentsTab) {
           setActiveTab("agents");
         }
+
+        let autoPushNote = "";
+        if (
+          !options?.skipAutoPush &&
+          webhookUrl.trim() &&
+          data.workflow?.wecomBriefing?.markdown
+        ) {
+          try {
+            const pushRes = await fetch("/api/notify", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                webhookUrl: webhookUrl.trim(),
+                title: data.workflow.wecomBriefing.title,
+                markdown: data.workflow.wecomBriefing.markdown,
+              }),
+            });
+            const pushData = await pushRes.json().catch(() => ({}));
+            if (pushRes.ok) {
+              setAutomation((prev) => ({
+                ...prev,
+                lastBriefingRunAt: new Date().toISOString(),
+              }));
+              autoPushNote = "，并已自动推送至飞书/企微群。";
+            } else {
+              autoPushNote = `（自动推送群消息失败：${pushData.error || "请检查 Webhook"}）`;
+            }
+          } catch {
+            autoPushNote = "（自动推送群消息网络异常）";
+          }
+        }
+
         if (!options?.silentToast) {
           showToast(
             data.workflow.mode === "deepseek_live"
-              ? "已基于 AI 真实气象预测口径完成三步多 Agent 诊断。"
-              : "已按 AI 气象预测口径完成本地策略兜底分析（填入 API Key 可开启实时推理）。"
+              ? `已完成 AI 智能店助巡检${autoPushNote || "。"}`
+              : `已完成本地策略巡检${autoPushNote || "。"}`
           );
+        } else if (autoPushNote) {
+          showToast(`AI 智能店助巡检完成${autoPushNote}`);
         }
         return data.workflow as MultiAgentWorkflowResult;
       } catch {
@@ -553,6 +591,7 @@ export function ReplenishWorkbench() {
       scenario,
       showToast,
       state,
+      webhookUrl,
     ]
   );
 
@@ -636,6 +675,7 @@ export function ReplenishWorkbench() {
           const wf = await runAgentsWithComparison(nextComparison, activeWeather, {
             switchToAgentsTab: false,
             silentToast: true,
+            skipAutoPush: Boolean(opts?.pushBriefingAfter),
           });
 
           if (opts?.pushBriefingAfter && wf) {
