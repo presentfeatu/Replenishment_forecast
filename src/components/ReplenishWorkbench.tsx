@@ -160,6 +160,9 @@ export function ReplenishWorkbench() {
   const [switchingWarehouse, setSwitchingWarehouse] = useState<boolean>(false);
   const [deleteTargetWh, setDeleteTargetWh] = useState<WarehouseMeta | null>(null);
   const [deleteConfirmInput, setDeleteConfirmInput] = useState<string>("");
+  const [createWhOpen, setCreateWhOpen] = useState<boolean>(false);
+  const [createWhName, setCreateWhName] = useState<string>("");
+  const [creatingWh, setCreatingWh] = useState<boolean>(false);
   const [loadingSamplePreset, setLoadingSamplePreset] = useState<string | null>(null);
   const skipNextServerSaveRef = useRef<boolean>(true);
   const tenantIdRef = useRef<string>("default");
@@ -1201,30 +1204,45 @@ export function ReplenishWorkbench() {
     }
   };
 
-  const handleCreateWarehouse = async () => {
+  const handleCreateWarehouse = () => {
     if (sessionRole === "demo") {
       showToast("请使用专属访问密钥登录后管理多仓", true);
       return;
     }
-    const name = window.prompt("请输入新仓库 / 门店名称（最多支持 30 仓）：", `分仓 ${warehouses.length + 1}`);
-    if (!name || !name.trim()) return;
+    if (warehouses.length >= 30) {
+      showToast("已达到单账号 30 仓上限", true);
+      return;
+    }
+    setCreateWhName(`分仓 ${warehouses.length + 1}`);
+    setCreateWhOpen(true);
+  };
+
+  const handleConfirmCreateWarehouse = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const trimmed = createWhName.trim();
+    if (!trimmed || creatingWh) return;
+    setCreatingWh(true);
     try {
       const res = await fetch("/api/tenant/warehouses", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim(), cityKey }),
+        body: JSON.stringify({ name: trimmed, cityKey }),
       });
       const data = await res.json();
       if (!res.ok) {
         showToast(data.error || "新建仓库失败", true);
         return;
       }
+      setCreateWhOpen(false);
+      setCreateWhName("");
       if (data.meta?.warehouses) setWarehouses(data.meta.warehouses);
       if (data.warehouse?.id) {
         await handleSwitchWarehouse(data.warehouse.id);
       }
     } catch {
       showToast("新建仓库请求异常", true);
+    } finally {
+      setCreatingWh(false);
     }
   };
 
@@ -3190,6 +3208,79 @@ export function ReplenishWorkbench() {
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {createWhOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          onClick={() => !creatingWh && setCreateWhOpen(false)}
+        >
+          <form
+            onSubmit={handleConfirmCreateWarehouse}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-[14px] border border-[#29292e] bg-[#1d1d20] p-6"
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#ceff00]">
+                NEW WAREHOUSE // {warehouses.length} / 30
+              </span>
+              <button
+                type="button"
+                disabled={creatingWh}
+                onClick={() => setCreateWhOpen(false)}
+                className="flex h-7 w-7 items-center justify-center rounded bg-[#26262a] text-[#a0a0a8] hover:text-[#ececee]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <h3 className="mt-2 text-base font-semibold text-[#ececee]">
+              新建仓库 / 门店
+            </h3>
+            <p className="mt-1 text-xs leading-relaxed text-[#a0a0a8]">
+              每个仓库拥有独立的商品库存、销售流水、AI 预测与订货单记录，支持最多 30 个分仓并行管理。
+            </p>
+
+            <div className="mt-4">
+              <label className="mb-1.5 block font-mono text-[11px] text-[#a0a0a8]">
+                仓库 / 门店名称 <span className="text-[#ceff00]">*</span>
+              </label>
+              <input
+                type="text"
+                autoFocus
+                required
+                maxLength={40}
+                value={createWhName}
+                onChange={(e) => setCreateWhName(e.target.value)}
+                placeholder="例如：海口国贸 24 小时闪电仓"
+                className="gd-input h-10 w-full px-3 text-sm"
+              />
+            </div>
+
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={creatingWh}
+                onClick={() => setCreateWhOpen(false)}
+                className="gd-btn-secondary px-4 py-2 text-xs"
+              >
+                取消
+              </button>
+              <button
+                type="submit"
+                disabled={creatingWh || !createWhName.trim()}
+                className="gd-btn-primary inline-flex items-center gap-1.5 px-5 py-2 text-xs disabled:opacity-40"
+              >
+                {creatingWh ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Plus className="h-3.5 w-3.5" />
+                )}
+                {creatingWh ? "创建中…" : "确认创建"}
+              </button>
+            </div>
+          </form>
         </div>
       )}
 
