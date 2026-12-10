@@ -162,6 +162,7 @@ export function ReplenishWorkbench() {
   const [deleteConfirmInput, setDeleteConfirmInput] = useState<string>("");
   const [loadingSamplePreset, setLoadingSamplePreset] = useState<string | null>(null);
   const skipNextServerSaveRef = useRef<boolean>(true);
+  const tenantIdRef = useRef<string>("default");
 
   // 左侧任务栏折叠与移动端抽屉状态
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
@@ -272,6 +273,8 @@ export function ReplenishWorkbench() {
 
         if (sess?.authenticated) {
           const role = sess.role as "admin" | "tenant" | "demo";
+          const tid = sess.tenantId || role;
+          tenantIdRef.current = tid;
           setSessionRole(role);
           setAllowUpload(role === "admin" || Boolean(sess.allowUpload));
           setUploadRequested(Boolean(sess.uploadRequested));
@@ -295,6 +298,18 @@ export function ReplenishWorkbench() {
               } else {
                 setState(createD03InitialState());
               }
+              const rawAiCache = localStorage.getItem(`opc_ai_cache_${tid}_demo`);
+              if (rawAiCache) {
+                const cached = JSON.parse(rawAiCache) as {
+                  workflow?: MultiAgentWorkflowResult | null;
+                  aiComparison?: AiForecastComparisonResult | null;
+                };
+                if (cached.workflow) setWorkflow(cached.workflow);
+                if (cached.aiComparison) {
+                  setAiComparison(cached.aiComparison);
+                  setOrderBasis("ai");
+                }
+              }
             } catch {
               setState(createD03InitialState());
             }
@@ -309,10 +324,26 @@ export function ReplenishWorkbench() {
               setWebhookUrl(tSetData.webhookUrl);
             }
             if (whData?.meta?.warehouses?.length > 0) {
-              setWarehouses(whData.meta.warehouses);
-              const firstId = whData.meta.warehouses[0].id;
-              setActiveWarehouseId(firstId);
-              const stRes = await fetch(`/api/tenant/warehouses/${firstId}`, {
+              const whList = whData.meta.warehouses as WarehouseMeta[];
+              setWarehouses(whList);
+              let savedWhId: string | null = null;
+              try {
+                savedWhId = localStorage.getItem(`opc_active_warehouse_${tid}`);
+              } catch {
+                // ignore
+              }
+              const targetWh =
+                whList.find((w) => w.id === savedWhId) ||
+                whList.find((w) => w.skuCount > 0) ||
+                whList[0];
+              const targetId = targetWh.id;
+              setActiveWarehouseId(targetId);
+              try {
+                localStorage.setItem(`opc_active_warehouse_${tid}`, targetId);
+              } catch {
+                // ignore
+              }
+              const stRes = await fetch(`/api/tenant/warehouses/${targetId}`, {
                 cache: "no-store",
               });
               if (stRes.ok) {
@@ -321,6 +352,22 @@ export function ReplenishWorkbench() {
                   skipNextServerSaveRef.current = true;
                   setState(stData.state);
                 }
+              }
+              try {
+                const rawAiCache = localStorage.getItem(`opc_ai_cache_${tid}_${targetId}`);
+                if (rawAiCache) {
+                  const cached = JSON.parse(rawAiCache) as {
+                    workflow?: MultiAgentWorkflowResult | null;
+                    aiComparison?: AiForecastComparisonResult | null;
+                  };
+                  if (cached.workflow) setWorkflow(cached.workflow);
+                  if (cached.aiComparison) {
+                    setAiComparison(cached.aiComparison);
+                    setOrderBasis("ai");
+                  }
+                }
+              } catch {
+                // ignore
               }
             }
           }
@@ -333,6 +380,31 @@ export function ReplenishWorkbench() {
         setSessionLoaded(true);
       });
   }, []);
+
+  // 持久化当前选中仓库与该仓库最近一次 AI 巡检/预测结果，防止刷新丢失
+  useEffect(() => {
+    if (!sessionLoaded) return;
+    const tid = tenantIdRef.current;
+    if (sessionRole !== "demo" && activeWarehouseId) {
+      try {
+        localStorage.setItem(`opc_active_warehouse_${tid}`, activeWarehouseId);
+      } catch {
+        // ignore
+      }
+    }
+    const cacheWhId = sessionRole === "demo" ? "demo" : activeWarehouseId;
+    if (!cacheWhId) return;
+    if (workflow || aiComparison) {
+      try {
+        localStorage.setItem(
+          `opc_ai_cache_${tid}_${cacheWhId}`,
+          JSON.stringify({ workflow, aiComparison })
+        );
+      } catch {
+        // ignore
+      }
+    }
+  }, [sessionLoaded, sessionRole, activeWarehouseId, workflow, aiComparison]);
 
   // 演示模式走 localStorage；真实租户/管理员走服务端多仓防抖持久化
   useEffect(() => {
@@ -1099,8 +1171,28 @@ export function ReplenishWorkbench() {
         skipNextServerSaveRef.current = true;
         setActiveWarehouseId(whId);
         setState(data.state);
-        setWorkflow(null);
-        setAiComparison(null);
+        try {
+          localStorage.setItem(`opc_active_warehouse_${tenantIdRef.current}`, whId);
+          const rawAiCache = localStorage.getItem(
+            `opc_ai_cache_${tenantIdRef.current}_${whId}`
+          );
+          if (rawAiCache) {
+            const cached = JSON.parse(rawAiCache) as {
+              workflow?: MultiAgentWorkflowResult | null;
+              aiComparison?: AiForecastComparisonResult | null;
+            };
+            setWorkflow(cached.workflow || null);
+            setAiComparison(cached.aiComparison || null);
+            setOrderBasis(cached.aiComparison ? "ai" : "formula");
+          } else {
+            setWorkflow(null);
+            setAiComparison(null);
+            setOrderBasis("formula");
+          }
+        } catch {
+          setWorkflow(null);
+          setAiComparison(null);
+        }
         setPage(1);
         showToast(`已切换至「${data.state.storeName}」`);
       }

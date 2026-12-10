@@ -190,15 +190,15 @@ export function RealWeatherForecastBar({
               <span>上次运行：{formatRunTime(lastForecastRunAt)}</span>
               {forecastQuota && (
                 <span>
-                  今日预测：
+                  今日预测剩余：
                   {forecastQuota.unlimited ? (
                     <span className="text-[#ceff00]">不限次</span>
                   ) : (
                     <>
                       <strong className="text-[#ececee]">
-                        {forecastQuota.used}/{forecastQuota.limit}
+                        {forecastQuota.remaining}/{forecastQuota.limit}
                       </strong>{" "}
-                      次（剩 {forecastQuota.remaining}）
+                      次
                     </>
                   )}
                 </span>

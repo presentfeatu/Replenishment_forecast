@@ -159,15 +159,15 @@ export function AgentsPanel({
           <span>上次巡检：{formatAgentsRunTime(lastAgentsRunAt)}</span>
           {agentsQuota && (
             <span>
-              今日巡检：
+              今日巡检剩余：
               {agentsQuota.unlimited ? (
                 <span className="text-[#ceff00]">不限次</span>
               ) : (
                 <>
                   <strong className="text-[#ececee]">
-                    {agentsQuota.used}/{agentsQuota.limit}
+                    {agentsQuota.remaining}/{agentsQuota.limit}
                   </strong>{" "}
-                  次（剩 {agentsQuota.remaining}）
+                  次
                 </>
               )}
             </span>
@@ -199,15 +199,15 @@ export function AgentsPanel({
             <span>上次巡检：{formatAgentsRunTime(lastAgentsRunAt || workflow.generatedAt)}</span>
             {agentsQuota && (
               <span>
-                今日巡检：
+                今日巡检剩余：
                 {agentsQuota.unlimited ? (
                   <span className="text-[#ceff00]">不限次</span>
                 ) : (
                   <>
                     <strong className="text-[#ececee]">
-                      {agentsQuota.used}/{agentsQuota.limit}
+                      {agentsQuota.remaining}/{agentsQuota.limit}
                     </strong>{" "}
-                    次（剩 {agentsQuota.remaining}）
+                    次
                   </>
                 )}
               </span>
