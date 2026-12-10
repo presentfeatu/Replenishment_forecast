@@ -245,7 +245,7 @@ export async function runAiWeatherForecast(
     return buildWeatherFallbackForecast(
       weather,
       formulaSummary,
-      "未检测到 API Key，当前已使用本地气象弹性模型与银豹公式做对比。在左侧「配置 API (OpenAI/Anthropic)」填入 Key 后将由大模型直接结合当日真实天气进行预测推理。"
+      "当前未配置云端大模型密钥，已自动使用本地气象弹性模型与公式基线进行对比。"
     );
   }
 
@@ -267,6 +267,7 @@ export async function runAiWeatherForecast(
       remainingShelfDays: r.remainingShelfDays,
       wasteCount30d: r.wasteCount30d,
       derivedBaseDailyFromHistory: r.derivedBaseDailyDemand,
+      manualEventMultiplier: r.appliedOverrideMultiplier,
       formulaReferenceDailyDemand: r.predictedDailyDemand,
       formulaReferenceCases: r.suggestedCases,
     }));
@@ -284,7 +285,8 @@ export async function runAiWeatherForecast(
       temperature: 0.25,
       systemPrompt: `你是零售供应链「AI 需求预测专家」，请严格以 json 格式输出。
 核心任务：
-1. 银豹公式只作为基准参考（formulaReferenceDailyDemand），你必须结合「今日及未来3天真实天气数据（温度、湿度、降水概率、星期几）」、「当前仓库（${state.storeName}）的真实历史销售流水」以及「历史报损记录」，对输入列表中的全部 ${skuContext.length} 个重点 SKU 独立推理出更精准的日均预测销量 aiPredictedDailyDemand。
+1. 请以每个商品的「历史真实日均销量 derivedBaseDailyFromHistory」为锚点（若店长设置了特殊活动系数 manualEventMultiplier != 1，需一并纳入），结合「今日及未来3天真实天气数据（温度、湿度、降水概率、星期几）」与「近30天报损记录」，对输入列表中的全部 ${skuContext.length} 个重点 SKU 独立推理今日预测日销量 aiPredictedDailyDemand。
+   注：formulaReferenceDailyDemand 是固定情景公式（${formulaSummary.scenarioLabel}）算出的参考值，仅作对照，切勿在它之上重复乘一次天气折扣/涨幅！
 2. 思考维度举例：
    - 气温高/晴朗 → 瓶装水、冷饮、无糖茶、咖啡等解渴饮品应高于固定公式或适度上调；
    - 低温/降雨/高降水概率 → 冷饮下滑，但热食/速食相对抗跌；极短保鲜食（饭团、三明治、鲜奶等）叠加历史过期报损时要审慎控量防报损；

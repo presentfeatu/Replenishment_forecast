@@ -32,6 +32,13 @@ interface CopilotBarProps {
   ) => void;
   onClearOverrides: () => void;
   onNotify: (text: string, isError?: boolean) => void;
+  onQuotaUpdate?: (quota: {
+    unlimited: boolean;
+    forecast: { used: number; limit: number; remaining: number };
+    agents: { used: number; limit: number; remaining: number };
+    copilot: { used: number; limit: number; remaining: number };
+  }) => void;
+  embedded?: boolean;
 }
 
 const QUICK_PROMPTS = [
@@ -67,6 +74,8 @@ export function CopilotBar({
   onApplyProposal,
   onClearOverrides,
   onNotify,
+  onQuotaUpdate,
+  embedded = false,
 }: CopilotBarProps) {
   const [instruction, setInstruction] = useState("");
   const [loading, setLoading] = useState(false);
@@ -100,6 +109,9 @@ export function CopilotBar({
         }),
       });
       const data = await res.json();
+      if (data.quota && onQuotaUpdate) {
+        onQuotaUpdate(data.quota);
+      }
       if (!res.ok) {
         onNotify(data.error || "突发场景解析失败", true);
         return;
@@ -113,12 +125,18 @@ export function CopilotBar({
   };
 
   return (
-    <div className="rounded-[10px] border border-[#29292e] bg-[#161618] p-4">
+    <div
+      className={
+        embedded
+          ? "border-t border-[#29292e] pt-3.5"
+          : "rounded-[10px] border border-[#29292e] bg-[#161618] p-4"
+      }
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Sparkles className="h-3.5 w-3.5 text-[#ceff00]" />
           <span className="text-xs font-semibold text-[#ececee]">
-            突发情况一句话调参
+            追加特殊情况（一句话微调品类/单品系数）
           </span>
           <span className="rounded bg-[#232327] px-2 py-0.5 font-mono text-[10px] text-[#82828b]">
             0.2×–3.0× 受控试算

@@ -944,7 +944,7 @@ export default function AdminPage() {
                                     />
                                   </label>
                                   <label className="flex items-center gap-1 text-[10px]">
-                                    <span>副驾</span>
+                                    <span>调参</span>
                                     <input
                                       type="number"
                                       min={0}
@@ -981,7 +981,7 @@ export default function AdminPage() {
                               <div className="flex flex-col items-start gap-1">
                                 <span className="tabular-nums">
                                   预测 {k.todayUsage.forecast}/{k.todayUsage.limits.forecast} · 巡检{" "}
-                                  {k.todayUsage.agents}/{k.todayUsage.limits.agents} · 副驾{" "}
+                                  {k.todayUsage.agents}/{k.todayUsage.limits.agents} · 调参{" "}
                                   {k.todayUsage.copilot}/{k.todayUsage.limits.copilot}
                                 </span>
                                 <div className="flex items-center gap-2.5">

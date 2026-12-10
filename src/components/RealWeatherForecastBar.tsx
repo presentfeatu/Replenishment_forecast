@@ -32,6 +32,9 @@ interface RealWeatherForecastBarProps {
   onRefreshWeather: () => void;
   onRunAiForecast: () => void;
   onChangeOrderBasis: (basis: "ai" | "formula") => void;
+  scenarioLabel?: string;
+  scenarioMode?: "auto" | "manual";
+  overrideCount?: number;
   lastForecastRunAt?: string | null;
   forecastQuota?: {
     used: number;
@@ -62,6 +65,9 @@ export function RealWeatherForecastBar({
   onRefreshWeather,
   onRunAiForecast,
   onChangeOrderBasis,
+  scenarioLabel,
+  scenarioMode = "auto",
+  overrideCount = 0,
   lastForecastRunAt,
   forecastQuota,
 }: RealWeatherForecastBarProps) {
@@ -130,6 +136,15 @@ export function RealWeatherForecastBar({
                   {weather.source === "open_meteo_live"
                     ? "Open-Meteo 当日实时气象"
                     : "本地气象兜底"}
+                </span>
+              )}
+              {scenarioLabel && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#ceff00]/35 bg-[#ceff00]/[0.08] px-2.5 py-0.5 text-[11px] font-medium text-[#ceff00]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#ceff00]" />
+                  <span>
+                    今日情景：{scenarioLabel}（{scenarioMode === "auto" ? "随天气自动" : "手动指定"}
+                    {overrideCount > 0 ? ` · +${overrideCount}项调参` : ""}）
+                  </span>
                 </span>
               )}
             </div>
