@@ -2496,13 +2496,19 @@ export function ReplenishWorkbench() {
                       <div className="flex flex-wrap items-center justify-center gap-2.5">
                         <button
                           type="button"
-                          onClick={handleOpenImportModal}
+                          onClick={() =>
+                            showToast(
+                              uploadRequested
+                                ? "您的开通申请已提交，管理员开放后刷新页面即可直接上传"
+                                : "请点击右侧高亮的「申请使用」按钮提交开通申请"
+                            )
+                          }
                           className="inline-flex h-11 cursor-not-allowed items-center gap-2.5 rounded-[8px] border border-[#29292e] bg-[#161618] px-5 text-sm font-medium text-[#82828b] transition hover:border-[#383840]"
                         >
                           <Upload className="h-4 w-4 text-[#6b6b74]" />
                           <span>上传自有 Excel / CSV 表格</span>
-                          <span className="rounded-full border border-[#f59e0b]/40 bg-[#f59e0b]/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#fbbf24]">
-                            需联系管理员开放
+                          <span className="rounded-full border border-[#f59e0b]/40 bg-[#f59e0b]/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#fbbf24]">
+                            {uploadRequested ? "等待管理员开放中" : "请点右侧「申请使用」 →"}
                           </span>
                         </button>
                         <button
