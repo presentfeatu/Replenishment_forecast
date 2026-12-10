@@ -90,27 +90,23 @@ export function Navbar({ currentView, onNavigate, onQuickContact }: NavbarProps)
           </div>
         </nav>
 
-        <div className="hidden shrink-0 items-center md:flex">
-          {currentView === 'overview' ? (
-            <a
-              href={SITE_CONFIG.contact.workbenchUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 whitespace-nowrap rounded-[8px] border border-[#29292e] bg-[#1d1d20] px-3.5 py-1.5 text-xs font-medium text-[#ececee] transition-colors hover:border-[#ceff00] hover:text-[#ceff00]"
-            >
-              <span>进入工作台</span>
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </a>
-          ) : (
-            <button
-              type="button"
-              onClick={onQuickContact}
-              className="inline-flex items-center gap-1 whitespace-nowrap rounded-[8px] border border-[#29292e] bg-[#1d1d20] px-3.5 py-1.5 text-xs font-medium text-[#ececee] transition-colors hover:border-[#ceff00] hover:text-[#ceff00]"
-            >
-              <span>预约对接</span>
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </button>
-          )}
+        <div className="hidden shrink-0 items-center gap-2 md:flex">
+          <button
+            type="button"
+            onClick={onQuickContact}
+            className="whitespace-nowrap rounded-[7px] px-2.5 py-1.5 text-xs font-medium text-[#a0a0a8] transition-colors hover:bg-[#1d1d20] hover:text-[#ececee]"
+          >
+            预约对接
+          </button>
+          <a
+            href={SITE_CONFIG.contact.workbenchUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 whitespace-nowrap rounded-[7px] border border-[#2e2e34] bg-[#1d1d20]/80 px-3 py-1.5 text-xs font-medium text-[#ececee] transition-colors hover:border-[#ceff00]/60 hover:text-[#ceff00]"
+          >
+            <span>进入工作台</span>
+            <ArrowUpRight className="h-3.5 w-3.5 text-[#82828b]" />
+          </a>
         </div>
 
         <button
@@ -147,30 +143,28 @@ export function Navbar({ currentView, onNavigate, onQuickContact }: NavbarProps)
                 </button>
               );
             })}
-            {currentView === 'overview' ? (
-              <a
-                href={SITE_CONFIG.contact.workbenchUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => setMobileOpen(false)}
-                className="mt-1 flex items-center justify-center gap-1 rounded-[8px] border border-[#ceff00]/40 bg-[#ceff00]/10 py-2 text-xs font-semibold text-[#ceff00]"
-              >
-                <span>进入工作台</span>
-                <ArrowUpRight className="h-3.5 w-3.5" />
-              </a>
-            ) : (
+            <div className="mt-1 grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => {
                   setMobileOpen(false);
                   onQuickContact();
                 }}
-                className="mt-1 flex items-center justify-center gap-1 rounded-[8px] border border-[#ceff00]/40 bg-[#ceff00]/10 py-2 text-xs font-semibold text-[#ceff00]"
+                className="flex items-center justify-center rounded-[8px] border border-[#29292e] bg-[#1d1d20] py-2 text-xs font-medium text-[#ececee]"
               >
-                <span>直接预约对接</span>
-                <ArrowUpRight className="h-3.5 w-3.5" />
+                预约对接
               </button>
-            )}
+              <a
+                href={SITE_CONFIG.contact.workbenchUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setMobileOpen(false)}
+                className="flex items-center justify-center gap-1 rounded-[8px] border border-[#ceff00]/40 bg-[#ceff00]/10 py-2 text-xs font-semibold text-[#ceff00]"
+              >
+                <span>进入工作台</span>
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </a>
+            </div>
           </div>
         </div>
       )}
