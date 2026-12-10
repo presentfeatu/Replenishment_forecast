@@ -1135,6 +1135,14 @@ export function ReplenishWorkbench() {
     }
   };
 
+  const handleOpenImportModal = () => {
+    if (sessionRole !== "admin") {
+      showToast("自定义 Excel / CSV 上传通道正在适配联调中，请先点击「一键体验示例」体验完整功能");
+      return;
+    }
+    setImportOpen(true);
+  };
+
   const handleImportExcelBatches = async (payload: ImportedWarehousePayload) => {
     if (sessionRole !== "demo" && activeWarehouseId) {
       const res = await fetch(`/api/tenant/warehouses/${activeWarehouseId}/import`, {
@@ -1565,16 +1573,33 @@ export function ReplenishWorkbench() {
           <div className="space-y-1">
             <button
               onClick={() => {
-                setImportOpen(true);
+                handleOpenImportModal();
                 setMobileMenuOpen(false);
               }}
-              title={collapsed ? "导入 Excel / 录入流水" : undefined}
-              className={`flex w-full items-center gap-2.5 rounded-[8px] border border-[#ceff00]/35 bg-[#ceff00]/[0.08] px-3 py-2 text-[13px] font-medium text-[#ceff00] transition hover:bg-[#ceff00]/15 ${
-                collapsed ? "justify-center" : ""
-              }`}
+              title={
+                collapsed
+                  ? sessionRole === "admin"
+                    ? "导入 Excel / 录入流水"
+                    : "自定义表格上传（适配联调中）"
+                  : undefined
+              }
+              className={`flex w-full items-center gap-2.5 rounded-[8px] border px-3 py-2 text-[13px] font-medium transition ${
+                sessionRole === "admin"
+                  ? "border-[#ceff00]/35 bg-[#ceff00]/[0.08] text-[#ceff00] hover:bg-[#ceff00]/15"
+                  : "border-[#29292e] bg-[#161618] text-[#82828b] hover:border-[#383840] hover:text-[#a0a0a8]"
+              } ${collapsed ? "justify-center" : ""}`}
             >
               <FileSpreadsheet className="h-4 w-4 shrink-0" />
-              {!collapsed && <span>导入 Excel / 流水</span>}
+              {!collapsed && (
+                <span className="flex flex-1 items-center justify-between gap-1.5">
+                  <span>导入 Excel / 流水</span>
+                  {sessionRole !== "admin" && (
+                    <span className="rounded border border-[#f59e0b]/35 bg-[#f59e0b]/10 px-1.5 py-0.5 font-mono text-[10px] text-[#fbbf24]">
+                      联调中
+                    </span>
+                  )}
+                </span>
+              )}
             </button>
             {sessionRole === "admin" && (
               <Link
@@ -1794,7 +1819,7 @@ export function ReplenishWorkbench() {
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               <button
                 type="button"
-                onClick={() => setImportOpen(true)}
+                onClick={handleOpenImportModal}
                 className="flex items-center justify-between rounded-[10px] border border-[#22c55e]/35 bg-[#22c55e]/[0.06] px-3.5 py-2.5 text-left transition hover:border-[#22c55e]/60"
               >
                 <div className="flex items-center gap-2.5">
@@ -2146,15 +2171,34 @@ export function ReplenishWorkbench() {
                   直接上传从美团牵牛花、银豹 PosPal 或美团闪购导出的原生表格，系统会自动识别中文表头、修复 69 条码、剔除退款单并自动分仓。
                 </p>
 
-                <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setImportOpen(true)}
-                    className="gd-btn-primary inline-flex h-11 items-center gap-2 px-7 text-sm"
-                  >
-                    <Upload className="h-4 w-4" />
-                    立即上传 Excel / CSV 表格
-                  </button>
+                <div className="mt-6 flex flex-col items-center justify-center gap-2.5">
+                  {sessionRole === "admin" ? (
+                    <button
+                      type="button"
+                      onClick={handleOpenImportModal}
+                      className="gd-btn-primary inline-flex h-11 items-center gap-2 px-7 text-sm"
+                    >
+                      <Upload className="h-4 w-4" />
+                      立即上传 Excel / CSV 表格
+                    </button>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={handleOpenImportModal}
+                        className="inline-flex h-11 cursor-not-allowed items-center gap-2.5 rounded-[8px] border border-[#29292e] bg-[#161618] px-6 text-sm font-medium text-[#82828b] transition hover:border-[#383840]"
+                      >
+                        <Upload className="h-4 w-4 text-[#6b6b74]" />
+                        <span>上传自有 Excel / CSV 表格</span>
+                        <span className="rounded-full border border-[#f59e0b]/40 bg-[#f59e0b]/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#fbbf24]">
+                          通道联调中
+                        </span>
+                      </button>
+                      <p className="text-xs text-[#82828b]">
+                        自有数据上传正在适配联调中，当前可直接点击下方任一平台「一键体验示例」完整体验补货与 AI 预测
+                      </p>
+                    </>
+                  )}
                 </div>
 
                 {/* 3 套主流平台导出路径 + 一键体验示例 */}
