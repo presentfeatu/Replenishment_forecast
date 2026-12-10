@@ -30,6 +30,10 @@ interface TrialRequestItem {
   storeCount: number;
   platform: string;
   note: string;
+  contact?: string;
+  contactName?: string;
+  role?: "demand" | "investor";
+  source?: "login" | "pitch_site";
   status: "pending" | "approved" | "rejected";
   createdAt: string;
   handledAt: string | null;
@@ -79,6 +83,8 @@ export default function AdminPage() {
   const [activeTab, setActiveTab] = useState<"requests" | "keys" | "system">("requests");
   const [loading, setLoading] = useState(true);
   const [requests, setRequests] = useState<TrialRequestItem[]>([]);
+  const [autoIssueTrialKey, setAutoIssueTrialKey] = useState(false);
+  const [togglingAutoIssue, setTogglingAutoIssue] = useState(false);
   const [keys, setKeys] = useState<AccessKeyItem[]>([]);
   const [smtp, setSmtp] = useState<SmtpInfo>({
     configured: false,
@@ -138,6 +144,9 @@ export default function AdminPage() {
       const setData = await setRes.json();
 
       setRequests(reqData.requests || []);
+      if (reqData.pilotPolicy) {
+        setAutoIssueTrialKey(Boolean(reqData.pilotPolicy.autoIssueTrialKey));
+      }
       setKeys(keyData.keys || []);
       if (keyData.smtp) setSmtp(keyData.smtp);
       if (setData.settings) {
@@ -196,6 +205,37 @@ export default function AdminPage() {
       }
     } catch {
       showToast("操作失败", true);
+    }
+  };
+
+  const handleToggleAutoIssue = async () => {
+    if (togglingAutoIssue) return;
+    const nextValue = !autoIssueTrialKey;
+    setTogglingAutoIssue(true);
+    try {
+      const res = await fetch("/api/admin/trial-requests", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "set_auto_issue",
+          autoIssueTrialKey: nextValue,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.pilotPolicy) {
+        setAutoIssueTrialKey(Boolean(data.pilotPolicy.autoIssueTrialKey));
+        showToast(
+          nextValue
+            ? "已开启「自动发密钥」：需求方填有效邮箱提交后将自动生成并发送密钥"
+            : "已关闭「自动发密钥」：所有新申请均需你手动审批后才发码"
+        );
+      } else {
+        showToast(data.error || "切换失败", true);
+      }
+    } catch {
+      showToast("切换自动发密钥状态失败", true);
+    } finally {
+      setTogglingAutoIssue(false);
     }
   };
 
@@ -464,15 +504,44 @@ export default function AdminPage() {
         {/* Tab 1: Trial Requests */}
         {activeTab === "requests" && (
           <section className="gd-card mt-5 overflow-hidden">
-            <div className="flex items-center justify-between border-b border-[#29292e] px-5 py-4">
+            <div className="flex flex-col justify-between gap-4 border-b border-[#29292e] px-5 py-4 sm:flex-row sm:items-center">
               <div>
                 <h2 className="text-sm font-semibold text-[#ececee]">
-                  首批试用申请队列
+                  首批试用与官网预约队列
                 </h2>
                 <p className="mt-0.5 text-xs text-[#82828b]">
-                  点击「批准并发邮件」将自动生成唯一访问密钥、分配独立多仓空间并发送至客户邮箱。
+                  {autoIssueTrialKey
+                    ? "当前已开启自动发密钥：需求方留有效邮箱提交后自动发码；投资人或未留邮箱的线索仍需人工跟进。"
+                    : "当前为人工掌控模式：新提交均进入待审批队列，由你点击「批准并发邮件」后才生成并发送密钥。"}
                 </p>
               </div>
+              <button
+                type="button"
+                disabled={togglingAutoIssue}
+                onClick={handleToggleAutoIssue}
+                className={`inline-flex shrink-0 items-center gap-2.5 rounded-[8px] border px-3.5 py-2 text-xs font-semibold transition ${
+                  autoIssueTrialKey
+                    ? "border-[#ceff00]/50 bg-[#ceff00]/12 text-[#ceff00] hover:bg-[#ceff00]/20"
+                    : "border-[#29292e] bg-[#161618] text-[#ececee] hover:border-[#3c3c44]"
+                }`}
+              >
+                <span
+                  className={`relative inline-flex h-4 w-7 items-center rounded-full transition-colors ${
+                    autoIssueTrialKey ? "bg-[#ceff00]" : "bg-[#383840]"
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-3 w-3 transform rounded-full transition-transform ${
+                      autoIssueTrialKey
+                        ? "translate-x-3.5 bg-[#161618]"
+                        : "translate-x-0.5 bg-[#a0a0a8]"
+                    }`}
+                  />
+                </span>
+                <span>
+                  自动发密钥：{autoIssueTrialKey ? "已开启" : "已关闭"}
+                </span>
+              </button>
             </div>
 
             {requests.length === 0 ? (
@@ -495,11 +564,31 @@ export default function AdminPage() {
                     {requests.map((r) => (
                       <tr key={r.requestId} className="hover:bg-[#232327]/60">
                         <td className="px-5 py-3.5">
-                          <div className="font-semibold text-[#ececee]">
-                            {r.companyName}
+                          <div className="flex flex-wrap items-center gap-1.5 font-semibold text-[#ececee]">
+                            <span>{r.companyName}</span>
+                            {r.contactName && (
+                              <span className="font-normal text-[#a0a0a8]">
+                                ({r.contactName})
+                              </span>
+                            )}
+                            {r.source === "pitch_site" && (
+                              <span className="rounded border border-[#ceff00]/30 bg-[#ceff00]/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#ceff00]">
+                                官网预约
+                              </span>
+                            )}
+                            {r.role === "investor" && (
+                              <span className="rounded border border-[#22c55e]/30 bg-[#22c55e]/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#4ade80]">
+                                投资人
+                              </span>
+                            )}
                           </div>
                           <div className="mt-0.5 font-mono text-[11px] text-[#a0a0a8]">
-                            {r.email}
+                            {r.email || "未留邮箱"}
+                            {r.contact && (
+                              <span className="ml-2 text-[#82828b]">
+                                · 联系: {r.contact}
+                              </span>
+                            )}
                           </div>
                         </td>
                         <td className="px-4 py-3.5">

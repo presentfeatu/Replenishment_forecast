@@ -2,6 +2,13 @@
  * 鲜算补货（FreshCast）商业计划网站集中配置文件
  * 上线前只需修改本文件中的占位信息（联系方式、定价、融资诉求等），1 分钟即可完成个性化替换。
  */
+const viteEnv = (
+  import.meta as unknown as { env?: Record<string, string | undefined> }
+).env;
+const API_BASE_URL = (
+  viteEnv?.VITE_API_BASE_URL || 'http://localhost:3000'
+).replace(/\/$/, '');
+
 export const SITE_CONFIG = {
   brand: {
     zhName: '鲜算补货',
@@ -26,10 +33,11 @@ export const SITE_CONFIG = {
     phoneDisplay: '13514518630（预约后提供直联）',
     city: '海南（海口/三亚样本试点）· 全国可远程接入',
     /**
-     * 可选：支持 CORS 的第三方表单接收端点（如 Formspree / Cloudflare Worker / 自建中转 API）。
-     * 注意：请勿直接填写企微/飞书原始 Webhook 地址（纯前端直连会触发浏览器 CORS 拦截且暴露密钥）。
+     * 预约表单自动提交端点（默认直连主站工作台 /api/trial-requests，进入 /admin 审核队列）。
+     * 生产部署时通过环境变量 VITE_API_BASE_URL 指向你的工作台域名即可。
      */
-    leadEndpointUrl: '',
+    leadEndpointUrl: `${API_BASE_URL}/api/trial-requests`,
+    pilotProgressUrl: `${API_BASE_URL}/api/pilot-progress`,
   },
 
   /** 商业化定价梯队参数（同时被 ROI 测算器与商业模式板块复用） */

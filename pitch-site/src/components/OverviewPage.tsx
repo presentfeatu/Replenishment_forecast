@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import {
   ArrowRight,
   Building2,
@@ -44,6 +45,36 @@ const THREE_STEPS = [
 ];
 
 export function OverviewPage({ onNavigate, onApplyPilot }: OverviewPageProps) {
+  const [pilotSlots, setPilotSlots] = useState<{
+    totalSlots: number;
+    enrolledSlots: number;
+  }>({
+    totalSlots: SITE_CONFIG.pilotProgram.totalSlots,
+    enrolledSlots: SITE_CONFIG.pilotProgram.enrolledSlots,
+  });
+
+  useEffect(() => {
+    const url = SITE_CONFIG.contact.pilotProgressUrl;
+    if (!url) return;
+    let cancelled = false;
+    fetch(url)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { totalSlots?: number; enrolledSlots?: number } | null) => {
+        if (!cancelled && data && typeof data.enrolledSlots === 'number') {
+          setPilotSlots({
+            totalSlots: data.totalSlots || SITE_CONFIG.pilotProgram.totalSlots,
+            enrolledSlots: data.enrolledSlots,
+          });
+        }
+      })
+      .catch(() => {
+        // Fallback silently to SITE_CONFIG.pilotProgram
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   return (
     <div className="bg-[#161618]">
       {/* 1. 一句话说清项目：极简 Hero */}
@@ -70,7 +101,8 @@ export function OverviewPage({ onNavigate, onApplyPilot }: OverviewPageProps) {
 
           {/* 首批 10 家免费试点店铺招募横幅 */}
           {(() => {
-            const { totalSlots, enrolledSlots, freeTrialDays } = SITE_CONFIG.pilotProgram;
+            const { freeTrialDays } = SITE_CONFIG.pilotProgram;
+            const { totalSlots, enrolledSlots } = pilotSlots;
             const remaining = Math.max(0, totalSlots - enrolledSlots);
             return (
               <div className="mt-8 rounded-[12px] border border-[#ceff00]/45 bg-[#1d1d20] p-5 sm:p-6">

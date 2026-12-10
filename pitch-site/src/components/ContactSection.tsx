@@ -82,7 +82,9 @@ export function ContactSection({
     activeRole === 'demand' ? DEMAND_INTENTS[0] : INVESTOR_INTENTS[0],
   );
   const [contact, setContact] = useState('');
+  const [email, setEmail] = useState('');
   const [notes, setNotes] = useState('');
+  const [endpointNotice, setEndpointNotice] = useState<string | null>(null);
 
   const [generatedSummary, setGeneratedSummary] = useState<string | null>(null);
   const [mailtoHref, setMailtoHref] = useState<string>('');
@@ -161,15 +163,36 @@ export function ContactSection({
 
     if (SITE_CONFIG.contact.leadEndpointUrl) {
       setEndpointStatus('sending');
+      setEndpointNotice(null);
       try {
         const res = await fetch(SITE_CONFIG.contact.leadEndpointUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
+          body: JSON.stringify({
+            ...payload,
+            email: email.trim() || undefined,
+            source: 'pitch_site',
+          }),
         });
-        setEndpointStatus(res.ok ? 'sent' : 'failed');
+        const data = (await res.json().catch(() => ({}))) as {
+          autoIssued?: boolean;
+          emailSent?: boolean;
+          error?: string;
+        };
+        if (res.ok) {
+          setEndpointStatus('sent');
+          if (data.autoIssued && data.emailSent) {
+            setEndpointNotice('已自动发放 30 天试用密钥至您的邮箱，请查收');
+          } else {
+            setEndpointNotice('已提交至 FreshCast 审核后台，管理员审核后将第一时间联系您');
+          }
+        } else {
+          setEndpointStatus('failed');
+          setEndpointNotice(data.error || '自动提交未达，请直接复制发微信或发邮件');
+        }
       } catch {
         setEndpointStatus('failed');
+        setEndpointNotice('自动提交未达，请直接复制发微信或发邮件');
       }
     }
   }
@@ -348,19 +371,34 @@ export function ContactSection({
               </div>
 
               {activeRole === 'demand' && (
-                <div>
-                  <label htmlFor="lead-contact-dem" className="block font-mono text-xs text-[#a0a0a8]">
-                    联系方式（微信 / 手机号） <span className="text-[#ceff00]">*</span>
-                  </label>
-                  <input
-                    id="lead-contact-dem"
-                    required
-                    type="text"
-                    value={contact}
-                    onChange={(e) => setContact(e.target.value)}
-                    placeholder="用于安排 15 分钟实机演示或影子试点对接"
-                    className={inputClass}
-                  />
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="lead-contact-dem" className="block font-mono text-xs text-[#a0a0a8]">
+                      联系方式（微信 / 手机号） <span className="text-[#ceff00]">*</span>
+                    </label>
+                    <input
+                      id="lead-contact-dem"
+                      required
+                      type="text"
+                      value={contact}
+                      onChange={(e) => setContact(e.target.value)}
+                      placeholder="用于安排实机演示或试点对接"
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="lead-email-dem" className="block font-mono text-xs text-[#a0a0a8]">
+                      接收密钥邮箱（选填）
+                    </label>
+                    <input
+                      id="lead-email-dem"
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="审核通过后用于发送试用密钥"
+                      className={inputClass}
+                    />
+                  </div>
                 </div>
               )}
 
@@ -415,14 +453,19 @@ export function ContactSection({
               <div className="mt-6 rounded-[10px] border border-[#ceff00]/40 bg-[#161618] p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-mono text-xs font-semibold text-[#ceff00]">
-                    GENERATED // 规范对接意向单（纯静态零隐私留存）
+                    GENERATED // 规范对接意向单
                   </span>
+                  {endpointStatus === 'sending' && (
+                    <span className="font-mono text-[11px] text-[#a0a0a8]">正在提交至后台…</span>
+                  )}
                   {endpointStatus === 'sent' && (
-                    <span className="font-mono text-[11px] text-[#22c55e]">已同步通知项目组</span>
+                    <span className="font-mono text-[11px] text-[#22c55e]">
+                      {endpointNotice || '已提交至审核后台'}
+                    </span>
                   )}
                   {endpointStatus === 'failed' && (
                     <span className="font-mono text-[11px] text-[#f59e0b]">
-                      自动推送未达，请直接复制发微信或发邮件
+                      {endpointNotice || '自动推送未达，请直接复制发微信或发邮件'}
                     </span>
                   )}
                 </div>

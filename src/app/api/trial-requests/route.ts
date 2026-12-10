@@ -1,10 +1,54 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createTrialRequest } from "@/lib/accessKeysStore";
-import { isValidEmail } from "@/lib/adminService";
+import { createTrialRequest, getPilotPolicy } from "@/lib/accessKeysStore";
+import { approveAndDispatchTrialRequest, isValidEmail } from "@/lib/adminService";
 
 const recentSubmissions = new Map<string, number>();
 
+function buildCorsHeaders(request: NextRequest): HeadersInit {
+  const origin = request.headers.get("origin") || "*";
+  return {
+    "Access-Control-Allow-Origin": origin,
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type",
+    Vary: "Origin",
+  };
+}
+
+function mapPlatform(raw?: string): string {
+  if (!raw) return "qianniuhua";
+  const s = raw.trim();
+  if (s === "qianniuhua" || s === "pospal" || s === "meituan_shangou" || s === "other") {
+    return s;
+  }
+  if (s.includes("牵牛花") || s.includes("闪电仓")) return "qianniuhua";
+  if (s.includes("银豹")) return "pospal";
+  if (s.includes("美团闪购")) return "meituan_shangou";
+  return s.slice(0, 30);
+}
+
+function parseStoreCount(rawCount?: number, scaleOrStage?: string): number {
+  if (typeof rawCount === "number" && Number.isFinite(rawCount) && rawCount > 0) {
+    return Math.max(1, Math.min(30, Math.round(rawCount)));
+  }
+  if (scaleOrStage) {
+    const match = scaleOrStage.match(/\d+/);
+    if (match) {
+      return Math.max(1, Math.min(30, Number(match[0]) || 1));
+    }
+  }
+  return 1;
+}
+
+export async function OPTIONS(request: NextRequest) {
+  return new NextResponse(null, {
+    status: 204,
+    headers: buildCorsHeaders(request),
+  });
+}
+
 export async function POST(request: NextRequest) {
+  const corsHeaders = buildCorsHeaders(request);
+
   try {
     const ip =
       request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
@@ -12,46 +56,119 @@ export async function POST(request: NextRequest) {
     if (Date.now() - lastTs < 3000) {
       return NextResponse.json(
         { error: "提交过于频繁，请稍后再试" },
-        { status: 429 }
+        { status: 429, headers: corsHeaders }
       );
     }
 
     const body = (await request.json()) as {
+      // /login form fields
       email?: string;
       companyName?: string;
       storeCount?: number;
       platform?: string;
       note?: string;
+      // pitch-site ContactSection fields
+      role?: "demand" | "investor";
+      name?: string;
+      organization?: string;
+      scaleOrStage?: string;
+      posSystem?: string;
+      intent?: string;
+      contact?: string;
+      notes?: string;
+      source?: "login" | "pitch_site";
     };
 
-    const email = typeof body.email === "string" ? body.email.trim() : "";
-    const companyName =
-      typeof body.companyName === "string" ? body.companyName.trim() : "";
+    const isPitchSite =
+      body.source === "pitch_site" ||
+      typeof body.organization === "string" ||
+      typeof body.contact === "string";
 
-    if (!isValidEmail(email)) {
+    const rawContact = typeof body.contact === "string" ? body.contact.trim() : "";
+    let email = typeof body.email === "string" ? body.email.trim() : "";
+    if (!email && isValidEmail(rawContact)) {
+      email = rawContact;
+    }
+
+    const companyName = (
+      typeof body.companyName === "string" && body.companyName.trim()
+        ? body.companyName
+        : typeof body.organization === "string"
+        ? body.organization
+        : ""
+    ).trim();
+
+    if (!isPitchSite && !isValidEmail(email)) {
       return NextResponse.json(
         { error: "请填写有效的联系邮箱" },
-        { status: 400 }
+        { status: 400, headers: corsHeaders }
       );
     }
+
+    if (isPitchSite && !isValidEmail(email) && !rawContact) {
+      return NextResponse.json(
+        { error: "请至少填写有效的邮箱或微信/手机号" },
+        { status: 400, headers: corsHeaders }
+      );
+    }
+
     if (!companyName || companyName.length < 2) {
       return NextResponse.json(
-        { error: "请填写门店或前置仓名称（至少 2 个字）" },
-        { status: 400 }
+        { error: "请填写门店、前置仓或机构名称（至少 2 个字）" },
+        { status: 400, headers: corsHeaders }
       );
     }
+
+    const role: "demand" | "investor" =
+      body.role === "investor" ? "investor" : "demand";
+
+    const noteParts: string[] = [];
+    if (body.intent) noteParts.push(`意向:${body.intent}`);
+    if (body.scaleOrStage) noteParts.push(`规模:${body.scaleOrStage}`);
+    if (body.note) noteParts.push(body.note.trim());
+    if (body.notes) noteParts.push(body.notes.trim());
 
     recentSubmissions.set(ip, Date.now());
     const record = createTrialRequest({
       email,
       companyName,
-      storeCount: Number(body.storeCount) || 1,
-      platform: typeof body.platform === "string" ? body.platform : "qianniuhua",
-      note: typeof body.note === "string" ? body.note : "",
+      storeCount: parseStoreCount(body.storeCount, body.scaleOrStage),
+      platform: mapPlatform(body.platform || body.posSystem),
+      note: noteParts.join(" · "),
+      contact: rawContact || undefined,
+      contactName: typeof body.name === "string" ? body.name.trim() : undefined,
+      role,
+      source: isPitchSite ? "pitch_site" : "login",
     });
 
-    return NextResponse.json({ ok: true, request: record });
+    const policy = getPilotPolicy();
+    if (policy.autoIssueTrialKey && role === "demand" && isValidEmail(email)) {
+      const publicUrl =
+        process.env.APP_PUBLIC_URL?.trim().replace(/\/$/, "") ||
+        request.nextUrl.origin;
+      const dispatched = await approveAndDispatchTrialRequest(record.requestId, {
+        loginUrl: `${publicUrl}/login`,
+        expiresInDays: 30,
+      });
+      return NextResponse.json(
+        {
+          ok: true,
+          request: dispatched.request,
+          autoIssued: true,
+          emailSent: dispatched.emailSent,
+        },
+        { headers: corsHeaders }
+      );
+    }
+
+    return NextResponse.json(
+      { ok: true, request: record, autoIssued: false },
+      { headers: corsHeaders }
+    );
   } catch {
-    return NextResponse.json({ error: "提交试用申请失败" }, { status: 400 });
+    return NextResponse.json(
+      { error: "提交试用申请失败" },
+      { status: 400, headers: corsHeaders }
+    );
   }
 }

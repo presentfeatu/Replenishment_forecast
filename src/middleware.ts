@@ -7,6 +7,7 @@ const PUBLIC_PATHS = [
   "/api/auth/logout",
   "/api/auth/session",
   "/api/trial-requests",
+  "/api/pilot-progress",
 ];
 
 function isStaticAsset(pathname: string): boolean {

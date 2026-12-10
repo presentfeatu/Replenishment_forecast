@@ -32,6 +32,16 @@ export async function approveAndDispatchTrialRequest(
     options.expiresInDays
   );
 
+  if (!isValidEmail(keyRecord.email)) {
+    return {
+      request,
+      keyRecord,
+      plaintextKey,
+      emailSent: false,
+      emailError: "该申请未提供有效邮箱，请复制密钥后通过微信/电话发送",
+    };
+  }
+
   const mail = await sendAccessKeyEmail({
     to: keyRecord.email,
     companyName: keyRecord.companyName,

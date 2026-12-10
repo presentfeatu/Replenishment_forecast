@@ -26,10 +26,19 @@ export interface TrialRequestRecord {
   storeCount: number;
   platform: string;
   note: string;
+  contact?: string;
+  contactName?: string;
+  role?: "demand" | "investor";
+  source?: "login" | "pitch_site";
   status: "pending" | "approved" | "rejected";
   createdAt: string;
   handledAt: string | null;
   issuedKeyId: string | null;
+}
+
+export interface PilotPolicy {
+  autoIssueTrialKey: boolean;
+  updatedAt: string | null;
 }
 
 export function getDataDir(): string {
@@ -42,6 +51,36 @@ function getAccessKeysFile(): string {
 
 function getTrialRequestsFile(): string {
   return path.join(getDataDir(), "trial-requests.json");
+}
+
+function getPilotPolicyFile(): string {
+  return path.join(getDataDir(), "pilot-policy.json");
+}
+
+export function getPilotPolicy(): PilotPolicy {
+  try {
+    const filePath = getPilotPolicyFile();
+    if (!fs.existsSync(filePath)) {
+      return { autoIssueTrialKey: false, updatedAt: null };
+    }
+    const raw = fs.readFileSync(filePath, "utf-8");
+    const parsed = JSON.parse(raw) as Partial<PilotPolicy>;
+    return {
+      autoIssueTrialKey: Boolean(parsed.autoIssueTrialKey),
+      updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : null,
+    };
+  } catch {
+    return { autoIssueTrialKey: false, updatedAt: null };
+  }
+}
+
+export function setPilotPolicy(autoIssueTrialKey: boolean): PilotPolicy {
+  const next: PilotPolicy = {
+    autoIssueTrialKey: Boolean(autoIssueTrialKey),
+    updatedAt: new Date().toISOString(),
+  };
+  atomicWriteJson(getPilotPolicyFile(), next);
+  return next;
 }
 
 export function atomicWriteJson(filePath: string, data: unknown): void {
@@ -201,6 +240,10 @@ export function createTrialRequest(input: {
   storeCount: number;
   platform: string;
   note?: string;
+  contact?: string;
+  contactName?: string;
+  role?: "demand" | "investor";
+  source?: "login" | "pitch_site";
 }): TrialRequestRecord {
   const requests = listTrialRequests();
   const record: TrialRequestRecord = {
@@ -210,6 +253,10 @@ export function createTrialRequest(input: {
     storeCount: Math.max(1, Math.min(30, Math.round(Number(input.storeCount) || 1))),
     platform: input.platform.trim() || "qianniuhua",
     note: (input.note || "").trim().slice(0, 300),
+    contact: input.contact ? input.contact.trim().slice(0, 80) : undefined,
+    contactName: input.contactName ? input.contactName.trim().slice(0, 40) : undefined,
+    role: input.role || "demand",
+    source: input.source || "login",
     status: "pending",
     createdAt: new Date().toISOString(),
     handledAt: null,
