@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import {
   ArrowRight,
+  ArrowUpRight,
   Building2,
   Briefcase,
   Database,
   Calculator,
   Bot,
   CheckCircle2,
+  Sparkles,
 } from 'lucide-react';
 import type { PageView } from '../types/audience';
 import { SITE_CONFIG } from '../config/siteConfig';
@@ -80,23 +82,45 @@ export function OverviewPage({ onNavigate, onApplyPilot }: OverviewPageProps) {
       {/* 1. 一句话说清项目：极简 Hero */}
       <section className="hero-pinstripe border-b border-[#29292e] pb-14 pt-14 sm:pb-20 sm:pt-20">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <div className="max-w-4xl">
-            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-[#29292e] bg-[#1d1d20] px-3 py-1 font-mono text-[11px] uppercase tracking-wider text-[#a0a0a8]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#22c55e]" />
-              <span>{SITE_CONFIG.brand.subTagline}</span>
+          <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+            <div className="max-w-3xl">
+              <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-[#29292e] bg-[#1d1d20] px-3 py-1 font-mono text-[11px] uppercase tracking-wider text-[#a0a0a8]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#22c55e]" />
+                <span>{SITE_CONFIG.brand.subTagline}</span>
+              </div>
+
+              <h1 className="text-3xl font-bold tracking-[-0.03em] text-[#ececee] sm:text-5xl sm:leading-[1.12]">
+                不换 POS 的 AI 智能补货大脑
+                <span className="mt-2 block text-[#ceff00]">
+                  少断货，少报损，多留净利润
+                </span>
+              </h1>
+
+              <p className="mt-5 max-w-2xl text-sm leading-[1.7] text-[#a0a0a8] sm:text-base">
+                专为<strong className="text-[#ececee]">即时零售闪电仓（1–30 仓）</strong>与
+                <strong className="text-[#ececee]">区域连锁便利店（10–200 店）</strong>打造。直接接入现有流水，3 分钟输出精准采购单与临期出清方案。
+              </p>
             </div>
 
-            <h1 className="text-3xl font-bold tracking-[-0.03em] text-[#ececee] sm:text-5xl sm:leading-[1.12]">
-              不换 POS 的 AI 智能补货大脑
-              <span className="mt-2 block text-[#ceff00]">
-                少断货，少报损，多留净利润
+            <div className="flex shrink-0 flex-col items-start gap-2.5 sm:min-w-[260px] lg:items-end">
+              <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[#a0a0a8]">
+                <span className="relative flex h-2 w-2">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#ceff00] opacity-75" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-[#ceff00]" />
+                </span>
+                V1 实机在线 · 内置牵牛花/银豹示例仓
               </span>
-            </h1>
-
-            <p className="mt-5 max-w-2xl text-sm leading-[1.7] text-[#a0a0a8] sm:text-base">
-              专为<strong className="text-[#ececee]">即时零售闪电仓（1–30 仓）</strong>与
-              <strong className="text-[#ececee]">区域连锁便利店（10–200 店）</strong>打造。直接接入现有流水，3 分钟输出精准采购单与临期出清方案。
-            </p>
+              <a
+                href={SITE_CONFIG.contact.workbenchUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group inline-flex h-12 w-full items-center justify-center gap-2 rounded-[10px] bg-[#ceff00] px-6 text-sm font-bold text-[#161618] ring-4 ring-[#ceff00]/15 transition-all hover:bg-[#d9ff33] hover:ring-[#ceff00]/30"
+              >
+                <Sparkles className="h-4 w-4 shrink-0" />
+                <span>在线试跑 AI 补货工作台</span>
+                <ArrowUpRight className="h-4 w-4 shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+              </a>
+            </div>
           </div>
 
           {/* 首批 10 家免费试点店铺招募横幅 */}
