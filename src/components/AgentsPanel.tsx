@@ -22,6 +22,20 @@ interface AgentsPanelProps {
   onRunAgents: () => void;
   webhookUrl: string;
   onNotifyResult: (msg: string, isError?: boolean) => void;
+  lastAgentsRunAt?: string | null;
+  agentsQuota?: {
+    used: number;
+    limit: number;
+    remaining: number;
+    unlimited?: boolean;
+  } | null;
+}
+
+function formatAgentsRunTime(iso?: string | null): string {
+  if (!iso) return "尚未运行";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "尚未运行";
+  return d.toLocaleTimeString("zh-CN", { hour12: false });
 }
 
 export function AgentsPanel({
@@ -30,6 +44,8 @@ export function AgentsPanel({
   onRunAgents,
   webhookUrl,
   onNotifyResult,
+  lastAgentsRunAt,
+  agentsQuota,
 }: AgentsPanelProps) {
   const [pushing, setPushing] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -138,6 +154,25 @@ export function AgentsPanel({
           )}
           {running ? "3 位 AI 店助正在巡检中…" : "让 AI 店助立即巡检全仓"}
         </button>
+
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 font-mono text-[11px] text-[#82828b] tabular-nums">
+          <span>上次巡检：{formatAgentsRunTime(lastAgentsRunAt)}</span>
+          {agentsQuota && (
+            <span>
+              今日巡检：
+              {agentsQuota.unlimited ? (
+                <span className="text-[#ceff00]">不限次</span>
+              ) : (
+                <>
+                  <strong className="text-[#ececee]">
+                    {agentsQuota.used}/{agentsQuota.limit}
+                  </strong>{" "}
+                  次（剩 {agentsQuota.remaining}）
+                </>
+              )}
+            </span>
+          )}
+        </div>
       </div>
     );
   }
@@ -159,18 +194,38 @@ export function AgentsPanel({
             )}
           </span>
         </div>
-        <button
-          onClick={onRunAgents}
-          disabled={running}
-          className="apple-btn-secondary inline-flex items-center gap-1.5 px-4 py-1.5 text-[14px] disabled:opacity-50"
-        >
-          {running ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <Play className="h-3.5 w-3.5" />
-          )}
-          重新巡检
-        </button>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-[#82828b] tabular-nums">
+            <span>上次巡检：{formatAgentsRunTime(lastAgentsRunAt || workflow.generatedAt)}</span>
+            {agentsQuota && (
+              <span>
+                今日巡检：
+                {agentsQuota.unlimited ? (
+                  <span className="text-[#ceff00]">不限次</span>
+                ) : (
+                  <>
+                    <strong className="text-[#ececee]">
+                      {agentsQuota.used}/{agentsQuota.limit}
+                    </strong>{" "}
+                    次（剩 {agentsQuota.remaining}）
+                  </>
+                )}
+              </span>
+            )}
+          </div>
+          <button
+            onClick={onRunAgents}
+            disabled={running}
+            className="apple-btn-secondary inline-flex items-center gap-1.5 px-4 py-1.5 text-[14px] disabled:opacity-50"
+          >
+            {running ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Play className="h-3.5 w-3.5" />
+            )}
+            重新巡检
+          </button>
+        </div>
       </div>
 
       {/* 3 位数字员工汇报卡片 */}

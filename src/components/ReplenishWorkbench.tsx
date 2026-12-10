@@ -1957,6 +1957,12 @@ export function ReplenishWorkbench() {
               runningAgents={runningAgents}
               comparison={aiComparison}
               orderBasis={orderBasis}
+              lastForecastRunAt={automation.lastForecastRunAt}
+              forecastQuota={
+                aiQuota
+                  ? { ...aiQuota.forecast, unlimited: aiQuota.unlimited }
+                  : null
+              }
               onChangeCity={(nextCity) => {
                 setCityKey(nextCity);
                 if (nextCity !== "geo") {
@@ -2795,6 +2801,12 @@ export function ReplenishWorkbench() {
               onRunAgents={handleRunAgents}
               webhookUrl={webhookUrl}
               onNotifyResult={showToast}
+              lastAgentsRunAt={workflow?.generatedAt || null}
+              agentsQuota={
+                aiQuota
+                  ? { ...aiQuota.agents, unlimited: aiQuota.unlimited }
+                  : null
+              }
             />
           )}
 

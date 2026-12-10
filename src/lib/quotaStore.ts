@@ -42,7 +42,7 @@ type UsageStoreMap = Record<string, DailyUsageRecord>;
 
 export const TENANT_DAILY_LIMITS: AiQuotaLimits = {
   forecast: 5,
-  agents: 3,
+  agents: 5,
   copilot: 5,
 };
 

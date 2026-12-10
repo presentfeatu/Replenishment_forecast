@@ -127,7 +127,7 @@ export default function AdminPage() {
     forecast: number;
     agents: number;
     copilot: number;
-  }>({ forecast: 5, agents: 3, copilot: 5 });
+  }>({ forecast: 5, agents: 5, copilot: 5 });
 
   // System settings (Global LLM + SMTP test)
   const [llmSettings, setLlmSettings] = useState<GlobalLlmSettings | null>(null);

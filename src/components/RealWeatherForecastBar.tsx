@@ -32,6 +32,20 @@ interface RealWeatherForecastBarProps {
   onRefreshWeather: () => void;
   onRunAiForecast: () => void;
   onChangeOrderBasis: (basis: "ai" | "formula") => void;
+  lastForecastRunAt?: string | null;
+  forecastQuota?: {
+    used: number;
+    limit: number;
+    remaining: number;
+    unlimited?: boolean;
+  } | null;
+}
+
+function formatRunTime(iso?: string | null): string {
+  if (!iso) return "今日尚未运行";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "今日尚未运行";
+  return d.toLocaleTimeString("zh-CN", { hour12: false });
 }
 
 export function RealWeatherForecastBar({
@@ -48,6 +62,8 @@ export function RealWeatherForecastBar({
   onRefreshWeather,
   onRunAiForecast,
   onChangeOrderBasis,
+  lastForecastRunAt,
+  forecastQuota,
 }: RealWeatherForecastBarProps) {
   const renderWeatherIcon = (condition: string) => {
     if (/雨|雪/.test(condition)) return <CloudRain className="h-4 w-4 text-[#ceff00]" />;
@@ -152,19 +168,43 @@ export function RealWeatherForecastBar({
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={onRunAiForecast}
-            disabled={runningForecast || runningAgents || !weather}
-            className="apple-btn-primary inline-flex shrink-0 items-center justify-center gap-2 px-5 py-2.5 text-[14px] disabled:opacity-50"
-          >
-            {runningForecast ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Sparkles className="h-4 w-4" />
-            )}
-            {runningForecast ? "AI 结合真实天气预测中…" : "运行 AI 真实气象预测 vs 公式对比"}
-          </button>
+          <div className="flex shrink-0 flex-col items-stretch gap-1.5 lg:items-end">
+            <button
+              type="button"
+              onClick={onRunAiForecast}
+              disabled={runningForecast || runningAgents || !weather}
+              className="apple-btn-primary inline-flex shrink-0 items-center justify-center gap-2 px-5 py-2.5 text-[14px] disabled:opacity-50"
+            >
+              {runningForecast ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Sparkles className="h-4 w-4" />
+              )}
+              {runningForecast
+                ? "1/2 AI 结合真实天气预测中…"
+                : runningAgents
+                ? "2/2 联动 AI 智能店助巡检中…"
+                : "运行 AI 真实气象预测 vs 公式对比"}
+            </button>
+            <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 font-mono text-[11px] text-[#82828b] tabular-nums">
+              <span>上次运行：{formatRunTime(lastForecastRunAt)}</span>
+              {forecastQuota && (
+                <span>
+                  今日预测：
+                  {forecastQuota.unlimited ? (
+                    <span className="text-[#ceff00]">不限次</span>
+                  ) : (
+                    <>
+                      <strong className="text-[#ececee]">
+                        {forecastQuota.used}/{forecastQuota.limit}
+                      </strong>{" "}
+                      次（剩 {forecastQuota.remaining}）
+                    </>
+                  )}
+                </span>
+              )}
+            </div>
+          </div>
         </div>
       </div>
 

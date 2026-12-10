@@ -264,7 +264,7 @@ export function setAccessKeyQuotaLimits(
     ...keys[idx],
     customLimits: {
       forecast: clamp(limits.forecast, 5),
-      agents: clamp(limits.agents, 3),
+      agents: clamp(limits.agents, 5),
       copilot: clamp(limits.copilot, 5),
     },
   };
