@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
+  deleteTrialRequestCascade,
   getPilotPolicy,
   getVerifiedApiSession,
   listTrialRequests,
   rejectTrialRequest,
   setPilotPolicy,
 } from "@/lib/accessKeysStore";
+import { resetTenantDailyQuota } from "@/lib/quotaStore";
 
 export async function GET(request: NextRequest) {
   const session = await getVerifiedApiSession(request);
@@ -42,4 +44,25 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: "试用申请不存在" }, { status: 404 });
   }
   return NextResponse.json({ ok: true, request: updated });
+}
+
+export async function DELETE(request: NextRequest) {
+  const session = await getVerifiedApiSession(request);
+  if (!session || session.role !== "admin") {
+    return NextResponse.json({ error: "仅管理员可操作" }, { status: 403 });
+  }
+  const urlId = request.nextUrl.searchParams.get("requestId") || "";
+  const body = (await request.json().catch(() => ({}))) as { requestId?: string };
+  const requestId = (body.requestId || urlId).trim();
+  if (!requestId) {
+    return NextResponse.json({ error: "缺少 requestId" }, { status: 400 });
+  }
+  const result = deleteTrialRequestCascade(requestId);
+  if (!result.deletedRequest) {
+    return NextResponse.json({ error: "试用申请不存在" }, { status: 404 });
+  }
+  for (const tid of result.deletedTenantIds) {
+    resetTenantDailyQuota(tid);
+  }
+  return NextResponse.json({ ok: true, ...result });
 }

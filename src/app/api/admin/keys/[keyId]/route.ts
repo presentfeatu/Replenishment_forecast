@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
+  deleteAccessKeyCascade,
   getAccessKeyById,
   getVerifiedApiSession,
   setAccessKeyQuotaLimits,
@@ -67,5 +68,28 @@ export async function PATCH(
     return NextResponse.json({ ok: true, keyRecord: updated });
   } catch {
     return NextResponse.json({ error: "更新密钥配置失败" }, { status: 400 });
+  }
+}
+
+export async function DELETE(
+  request: NextRequest,
+  context: { params: Promise<{ keyId: string }> }
+) {
+  const session = await getVerifiedApiSession(request);
+  if (!session || session.role !== "admin") {
+    return NextResponse.json({ error: "仅管理员可操作" }, { status: 403 });
+  }
+  try {
+    const { keyId } = await context.params;
+    const result = deleteAccessKeyCascade(keyId);
+    if (!result.deletedKey) {
+      return NextResponse.json({ error: "密钥不存在" }, { status: 404 });
+    }
+    if (result.deletedTenantId) {
+      resetTenantDailyQuota(result.deletedTenantId);
+    }
+    return NextResponse.json({ ok: true, ...result });
+  } catch {
+    return NextResponse.json({ error: "删除账号失败" }, { status: 400 });
   }
 }

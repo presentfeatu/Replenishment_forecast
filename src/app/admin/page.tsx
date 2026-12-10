@@ -20,6 +20,7 @@ import {
   Settings2,
   ShieldAlert,
   ShieldCheck,
+  Trash2,
   X,
 } from "lucide-react";
 
@@ -222,6 +223,50 @@ export default function AdminPage() {
       }
     } catch {
       showToast("操作失败", true);
+    }
+  };
+
+  const handleDeleteRequest = async (req: TrialRequestItem) => {
+    const ok = window.confirm(
+      `确定永久删除「${req.companyName}」吗？\n\n将同步删除该账号在「试用申请审批」与「已发密钥管理」中的全部记录及仓库数据，删除后不可恢复。`
+    );
+    if (!ok) return;
+    try {
+      const res = await fetch("/api/admin/trial-requests", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ requestId: req.requestId }),
+      });
+      if (res.ok) {
+        showToast(`已同步删除「${req.companyName}」的申请与关联密钥`);
+        await fetchAll();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        showToast(data.error || "删除失败", true);
+      }
+    } catch {
+      showToast("删除请求失败", true);
+    }
+  };
+
+  const handleDeleteKey = async (item: AccessKeyItem) => {
+    const ok = window.confirm(
+      `确定永久删除账号「${item.companyName}」吗？\n\n将同步删除其在「已发密钥管理」与「试用申请审批」中的全部记录及仓库数据，删除后不可恢复。`
+    );
+    if (!ok) return;
+    try {
+      const res = await fetch(`/api/admin/keys/${item.keyId}`, {
+        method: "DELETE",
+      });
+      if (res.ok) {
+        showToast(`已同步删除「${item.companyName}」的密钥与关联申请`);
+        await fetchAll();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        showToast(data.error || "删除失败", true);
+      }
+    } catch {
+      showToast("删除请求失败", true);
     }
   };
 
@@ -704,29 +749,40 @@ export default function AdminPage() {
                           )}
                         </td>
                         <td className="px-5 py-3.5 text-right">
-                          {r.status === "pending" ? (
-                            <div className="inline-flex items-center gap-2">
-                              <button
-                                type="button"
-                                onClick={() => handleApprove(r)}
-                                className="gd-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
-                              >
-                                <Send className="h-3 w-3" />
-                                批准并发邮件
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleReject(r.requestId)}
-                                className="gd-btn-secondary px-2.5 py-1.5 text-xs text-[#a0a0a8]"
-                              >
-                                拒绝
-                              </button>
-                            </div>
-                          ) : (
-                            <span className="font-mono text-[11px] text-[#82828b]">
-                              {r.handledAt ? r.handledAt.slice(0, 16).replace("T", " ") : "-"}
-                            </span>
-                          )}
+                          <div className="inline-flex items-center justify-end gap-2">
+                            {r.status === "pending" ? (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => handleApprove(r)}
+                                  className="gd-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
+                                >
+                                  <Send className="h-3 w-3" />
+                                  批准并发邮件
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleReject(r.requestId)}
+                                  className="gd-btn-secondary px-2.5 py-1.5 text-xs text-[#a0a0a8]"
+                                >
+                                  拒绝
+                                </button>
+                              </>
+                            ) : (
+                              <span className="font-mono text-[11px] text-[#82828b]">
+                                {r.handledAt ? r.handledAt.slice(0, 16).replace("T", " ") : "-"}
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteRequest(r)}
+                              title="同步删除申请与关联密钥"
+                              className="inline-flex items-center gap-1 rounded-[7px] border border-[#ef4444]/30 bg-[#ef4444]/10 px-2.5 py-1.5 text-xs text-[#fca5a5] transition hover:border-[#ef4444]/60 hover:bg-[#ef4444]/20"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                              删除
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -1002,13 +1058,24 @@ export default function AdminPage() {
                           )}
                         </td>
                         <td className="px-5 py-3.5 text-right">
-                          <button
-                            type="button"
-                            onClick={() => handleToggleKeyStatus(k)}
-                            className="gd-btn-secondary px-3 py-1.5 text-xs"
-                          >
-                            {k.status === "active" ? "立即停用" : "恢复生效"}
-                          </button>
+                          <div className="inline-flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleKeyStatus(k)}
+                              className="gd-btn-secondary px-3 py-1.5 text-xs"
+                            >
+                              {k.status === "active" ? "立即停用" : "恢复生效"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteKey(k)}
+                              title="同步删除密钥与关联申请"
+                              className="inline-flex items-center gap-1 rounded-[7px] border border-[#ef4444]/30 bg-[#ef4444]/10 px-2.5 py-1.5 text-xs text-[#fca5a5] transition hover:border-[#ef4444]/60 hover:bg-[#ef4444]/20"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                              删除
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}

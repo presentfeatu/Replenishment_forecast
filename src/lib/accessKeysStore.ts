@@ -390,6 +390,93 @@ export function rejectTrialRequest(requestId: string): TrialRequestRecord | null
   return requests[idx];
 }
 
+function removeTenantDataDir(tenantId: string): void {
+  if (!tenantId || tenantId === "admin" || tenantId === "demo") return;
+  try {
+    const dir = path.join(getDataDir(), "tenants", tenantId);
+    if (fs.existsSync(dir)) {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  } catch {
+    // ignore cleanup error
+  }
+}
+
+export function deleteTrialRequestCascade(requestId: string): {
+  deletedRequest: boolean;
+  deletedKeys: number;
+  deletedTenantIds: string[];
+} {
+  const requests = listTrialRequests();
+  const target = requests.find((r) => r.requestId === requestId);
+  if (!target) {
+    return { deletedRequest: false, deletedKeys: 0, deletedTenantIds: [] };
+  }
+
+  const targetEmail = target.email.trim().toLowerCase();
+  const remainingRequests = requests.filter((r) => {
+    if (r.requestId === requestId) return false;
+    if (target.issuedKeyId && r.issuedKeyId === target.issuedKeyId) return false;
+    if (targetEmail && r.email.trim().toLowerCase() === targetEmail) return false;
+    return true;
+  });
+  atomicWriteJson(getTrialRequestsFile(), remainingRequests);
+
+  const keys = listAccessKeys();
+  const removedKeys = keys.filter(
+    (k) =>
+      (target.issuedKeyId && k.keyId === target.issuedKeyId) ||
+      (targetEmail && k.email.trim().toLowerCase() === targetEmail)
+  );
+  const remainingKeys = keys.filter((k) => !removedKeys.includes(k));
+  if (removedKeys.length > 0) {
+    atomicWriteJson(getAccessKeysFile(), remainingKeys);
+    for (const k of removedKeys) {
+      removeTenantDataDir(k.tenantId);
+    }
+  }
+
+  return {
+    deletedRequest: true,
+    deletedKeys: removedKeys.length,
+    deletedTenantIds: removedKeys.map((k) => k.tenantId),
+  };
+}
+
+export function deleteAccessKeyCascade(keyId: string): {
+  deletedKey: boolean;
+  deletedRequests: number;
+  deletedTenantId: string | null;
+} {
+  const keys = listAccessKeys();
+  const target = keys.find((k) => k.keyId === keyId);
+  if (!target) {
+    return { deletedKey: false, deletedRequests: 0, deletedTenantId: null };
+  }
+
+  const targetEmail = target.email.trim().toLowerCase();
+  const remainingKeys = keys.filter((k) => k.keyId !== keyId);
+  atomicWriteJson(getAccessKeysFile(), remainingKeys);
+  removeTenantDataDir(target.tenantId);
+
+  const requests = listTrialRequests();
+  const remainingRequests = requests.filter((r) => {
+    if (r.issuedKeyId === keyId) return false;
+    if (targetEmail && r.email.trim().toLowerCase() === targetEmail) return false;
+    return true;
+  });
+  const deletedRequests = requests.length - remainingRequests.length;
+  if (deletedRequests > 0) {
+    atomicWriteJson(getTrialRequestsFile(), remainingRequests);
+  }
+
+  return {
+    deletedKey: true,
+    deletedRequests,
+    deletedTenantId: target.tenantId,
+  };
+}
+
 /**
  * Node API 路由统一会话校验：验签 + 对 tenant 密钥实时核对是否已被吊销
  */
