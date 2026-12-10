@@ -2155,16 +2155,6 @@ export function ReplenishWorkbench() {
                     <Upload className="h-4 w-4" />
                     立即上传 Excel / CSV 表格
                   </button>
-                  {sessionRole === "admin" && (
-                    <button
-                      type="button"
-                      onClick={handleResetD03}
-                      className="gd-btn-secondary inline-flex h-11 items-center gap-1.5 px-4 text-xs text-[#a0a0a8]"
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" />
-                      管理员载入 D03 测试仓
-                    </button>
-                  )}
                 </div>
 
                 {/* 3 套主流平台导出路径 + 一键体验示例 */}
