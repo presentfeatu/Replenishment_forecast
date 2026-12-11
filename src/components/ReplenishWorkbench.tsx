@@ -1923,21 +1923,164 @@ export function ReplenishWorkbench() {
             </button>
           </div>
         )}
-        <button
-          onClick={handleRunAgents}
-          disabled={runningAgents}
-          title={collapsed ? "让 AI 店助巡检全仓" : undefined}
-          className={`apple-btn-primary flex w-full items-center justify-center gap-1.5 py-2.5 text-[13px] disabled:opacity-50 ${
-            collapsed ? "px-0" : "px-4"
-          }`}
-        >
-          {runningAgents ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <Sparkles className="h-4 w-4" />
-          )}
-          {!collapsed && <span>{runningAgents ? "AI 店助巡检中…" : "让 AI 店助巡检全仓"}</span>}
-        </button>
+        {(() => {
+          const isBusy =
+            runningForecast ||
+            runningAgents ||
+            loadingWeather ||
+            locatingWeather ||
+            switchingWarehouse ||
+            Boolean(loadingSamplePreset);
+
+          const activeTaskLabel = runningForecast
+            ? pipelineStage || "AI 结合实时气象预测中…"
+            : runningAgents
+            ? pipelineStage || "3 位 AI 店助正在巡检全仓…"
+            : locatingWeather
+            ? "获取浏览器真实定位中…"
+            : loadingWeather
+            ? "同步实测气象数据中…"
+            : switchingWarehouse
+            ? "切换仓库数据中…"
+            : loadingSamplePreset
+            ? "载入示例仓数据中…"
+            : state.skus.length === 0
+            ? "等待导入商品与流水"
+            : "系统就绪 · 实时守护中";
+
+          const scheduledTimes =
+            automation.autoForecastEnabled || automation.dailyBriefingEnabled
+              ? [...(automation.scheduledTimes || [])].sort()
+              : [];
+
+          const lastRunIso = workflow?.generatedAt || automation.lastForecastRunAt;
+          const lastRunText = (() => {
+            if (!lastRunIso) return "尚未运行";
+            const d = new Date(lastRunIso);
+            return Number.isNaN(d.getTime())
+              ? "尚未运行"
+              : d.toLocaleTimeString("zh-CN", { hour12: false });
+          })();
+
+          if (collapsed) {
+            return (
+              <div
+                title={`当前状态：${activeTaskLabel}`}
+                className={`flex h-9 w-full items-center justify-center rounded-[8px] border ${
+                  isBusy
+                    ? "border-[#ceff00]/50 bg-[#ceff00]/10 text-[#ceff00]"
+                    : state.skus.length === 0
+                    ? "border-[#f59e0b]/40 bg-[#f59e0b]/10 text-[#fbbf24]"
+                    : "border-[#29292e] bg-[#161618] text-[#4ade80]"
+                }`}
+              >
+                {isBusy ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <span
+                    className={`h-2 w-2 rounded-full ${
+                      state.skus.length === 0 ? "bg-[#fbbf24]" : "bg-[#22c55e]"
+                    }`}
+                  />
+                )}
+              </div>
+            );
+          }
+
+          return (
+            <div
+              className={`rounded-[8px] border px-3 py-2.5 text-[11px] transition-colors ${
+                isBusy
+                  ? "border-[#ceff00]/50 bg-[#ceff00]/[0.06]"
+                  : "border-[#29292e] bg-[#161618]"
+              }`}
+            >
+              {/* 顶部：实时执行状态 */}
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  {isBusy ? (
+                    <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#ceff00]" />
+                  ) : (
+                    <span className="relative flex h-2 w-2 shrink-0">
+                      {state.skus.length > 0 && (
+                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#22c55e] opacity-60" />
+                      )}
+                      <span
+                        className={`relative inline-flex h-2 w-2 rounded-full ${
+                          state.skus.length === 0 ? "bg-[#fbbf24]" : "bg-[#22c55e]"
+                        }`}
+                      />
+                    </span>
+                  )}
+                  <span
+                    className={`truncate font-semibold ${
+                      isBusy ? "text-[#ceff00]" : "text-[#ececee]"
+                    }`}
+                  >
+                    {activeTaskLabel}
+                  </span>
+                </div>
+                <span className="shrink-0 font-mono text-[9px] uppercase tracking-wider text-[#6b6b74]">
+                  {isBusy ? "BUSY" : "LIVE"}
+                </span>
+              </div>
+
+              {/* 关键运行态指标 */}
+              <div className="mt-2 space-y-1 border-t border-[#29292e]/80 pt-2 font-mono text-[10px]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[#82828b]">当前口径</span>
+                  <span
+                    className={
+                      orderBasis === "ai" && aiComparison
+                        ? "font-semibold text-[#ceff00]"
+                        : "text-[#d4d4d8]"
+                    }
+                  >
+                    {orderBasis === "ai" && aiComparison ? "AI 气象精算" : "公式参考基线"}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[#82828b]">定时调度</span>
+                  <button
+                    type="button"
+                    onClick={() => setAutomationOpen(true)}
+                    className="truncate text-right text-[#d4d4d8] transition hover:text-[#ceff00]"
+                  >
+                    {scheduledTimes.length > 0
+                      ? scheduledTimes.join(" / ")
+                      : "未开启 · 点击设置"}
+                  </button>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[#82828b]">群推送</span>
+                  <button
+                    type="button"
+                    onClick={() => setSettingsOpen(true)}
+                    className={`transition hover:underline ${
+                      webhookUrl.trim() ? "text-[#4ade80]" : "text-[#82828b] hover:text-[#ececee]"
+                    }`}
+                  >
+                    {webhookUrl.trim() ? "飞书/企微 已接通" : "未配置"}
+                  </button>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[#82828b]">最近执行</span>
+                  <button
+                    type="button"
+                    onClick={() => workflow && setActiveTab("agents")}
+                    className={`tabular-nums ${
+                      workflow
+                        ? "text-[#d4d4d8] hover:text-[#ceff00]"
+                        : "cursor-default text-[#6b6b74]"
+                    }`}
+                  >
+                    {lastRunText}
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
         {!collapsed && aiQuota && !aiQuota.unlimited && (
           <div className="mt-2.5 rounded-[8px] border border-[#29292e] bg-[#161618] px-3 py-2 font-mono text-[10px] text-[#82828b]">
             <div className="flex items-center justify-between text-[#a0a0a8]">
