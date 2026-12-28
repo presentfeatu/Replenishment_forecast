@@ -10,16 +10,16 @@ import { ContactSection } from './ContactSection';
 
 interface InvestorPageProps {
   onNavigate: (view: PageView) => void;
+  onOpenBp: () => void;
   onRequestMeeting: (role: ContactRole, intent: string) => void;
-  contactRole: ContactRole;
   onContactRoleChange: (role: ContactRole) => void;
   prefillRequest: ContactPrefillRequest | null;
 }
 
 export function InvestorPage({
   onNavigate,
+  onOpenBp,
   onRequestMeeting,
-  contactRole,
   onContactRoleChange,
   prefillRequest,
 }: InvestorPageProps) {
@@ -97,7 +97,9 @@ export function InvestorPage({
       <CompetitiveMatrixSection lens="investor" />
       <RoadmapSection lens="investor" />
       <ContactSection
-        activeRole={contactRole}
+        activeRole="investor"
+        lockedRole="investor"
+        onOpenBp={onOpenBp}
         onRoleChange={onContactRoleChange}
         prefillRequest={prefillRequest}
       />

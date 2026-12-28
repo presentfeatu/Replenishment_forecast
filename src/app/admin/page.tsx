@@ -51,6 +51,7 @@ interface AccessKeyItem {
   keyPreview: string;
   status: "active" | "revoked";
   allowUpload?: boolean;
+  excludeFromPilotProgress?: boolean;
   uploadRequestedAt?: string | null;
   todayUsage?: {
     date: string;
@@ -120,6 +121,8 @@ export default function AdminPage() {
   const [newPlatform, setNewPlatform] = useState("qianniuhua");
   const [newStoreCount, setNewStoreCount] = useState(3);
   const [newExpiresDays, setNewExpiresDays] = useState(30);
+  const [newExcludeFromPilot, setNewExcludeFromPilot] = useState(false);
+  const [newSendEmail, setNewSendEmail] = useState(true);
   const [creatingKey, setCreatingKey] = useState(false);
 
   // Per-account quota limit editor
@@ -315,7 +318,8 @@ export default function AdminPage() {
           platform: newPlatform,
           storeCount: newStoreCount,
           expiresInDays: newExpiresDays,
-          sendEmail: true,
+          excludeFromPilotProgress: newExcludeFromPilot,
+          sendEmail: newSendEmail,
         }),
       });
       const data = await res.json();
@@ -334,6 +338,7 @@ export default function AdminPage() {
       setCopied(false);
       setNewCompany("");
       setNewEmail("");
+      setNewExcludeFromPilot(false);
       await fetchAll();
     } catch {
       showToast("创建密钥失败", true);
@@ -381,6 +386,27 @@ export default function AdminPage() {
       }
     } catch {
       showToast("更新上传权限失败", true);
+    }
+  };
+
+  const handleTogglePilotVisibility = async (item: AccessKeyItem) => {
+    const nextExclude = !item.excludeFromPilotProgress;
+    try {
+      const res = await fetch(`/api/admin/keys/${item.keyId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ excludeFromPilotProgress: nextExclude }),
+      });
+      if (res.ok) {
+        showToast(
+          nextExclude
+            ? `「${item.companyName}」已设为不计入官网招募进度`
+            : `「${item.companyName}」已恢复计入官网招募进度`
+        );
+        await fetchAll();
+      }
+    } catch {
+      showToast("更新官网名额统计失败", true);
     }
   };
 
@@ -814,10 +840,10 @@ export default function AdminPage() {
                 />
                 <input
                   type="email"
-                  required
+                  required={newSendEmail}
                   value={newEmail}
                   onChange={(e) => setNewEmail(e.target.value)}
-                  placeholder="接收密钥的邮箱"
+                  placeholder={newSendEmail ? "接收密钥的邮箱" : "邮箱（选填，不发信可留空）"}
                   className="gd-input h-10 px-3 text-xs sm:col-span-2"
                 />
                 <DarkSelect
@@ -840,7 +866,7 @@ export default function AdminPage() {
                   ) : (
                     <Plus className="h-3.5 w-3.5" />
                   )}
-                  生成并发信
+                  {newSendEmail ? "生成并发信" : "仅生成密钥"}
                 </button>
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-[#82828b]">
@@ -866,6 +892,24 @@ export default function AdminPage() {
                     className="gd-input h-7 w-20 px-2 font-mono text-xs"
                   />
                 </label>
+                <label className="inline-flex cursor-pointer items-center gap-2 text-[#ececee]">
+                  <input
+                    type="checkbox"
+                    checked={newExcludeFromPilot}
+                    onChange={(e) => setNewExcludeFromPilot(e.target.checked)}
+                    className="h-3.5 w-3.5 accent-[#ceff00]"
+                  />
+                  <span>不计入官网名额</span>
+                </label>
+                <label className="inline-flex cursor-pointer items-center gap-2 text-[#a0a0a8]">
+                  <input
+                    type="checkbox"
+                    checked={newSendEmail}
+                    onChange={(e) => setNewSendEmail(e.target.checked)}
+                    className="h-3.5 w-3.5 accent-[#ceff00]"
+                  />
+                  <span>同时发送密钥邮件</span>
+                </label>
               </div>
             </form>
 
@@ -880,6 +924,7 @@ export default function AdminPage() {
                       <th className="px-4 py-3">最后登录</th>
                       <th className="px-4 py-3">今日 AI 次数</th>
                       <th className="px-4 py-3">自有上传</th>
+                      <th className="px-4 py-3">官网名额</th>
                       <th className="px-4 py-3">状态</th>
                       <th className="px-5 py-3 text-right">操作</th>
                     </tr>
@@ -1043,6 +1088,25 @@ export default function AdminPage() {
                               </span>
                             )}
                           </div>
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <button
+                            type="button"
+                            onClick={() => handleTogglePilotVisibility(k)}
+                            title="切换该密钥是否计入官网首页「前 10 家免费试点」已报名人数"
+                            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[11px] font-medium transition ${
+                              k.excludeFromPilotProgress
+                                ? "border-[#29292e] bg-[#161618] text-[#82828b] hover:border-[#3c3c44] hover:text-[#ececee]"
+                                : "border-[#22c55e]/40 bg-[#22c55e]/10 text-[#4ade80] hover:bg-[#22c55e]/20"
+                            }`}
+                          >
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${
+                                k.excludeFromPilotProgress ? "bg-[#4d4d55]" : "bg-[#4ade80]"
+                              }`}
+                            />
+                            {k.excludeFromPilotProgress ? "不计入官网" : "计入官网"}
+                          </button>
                         </td>
                         <td className="px-4 py-3.5">
                           {k.status === "active" ? (

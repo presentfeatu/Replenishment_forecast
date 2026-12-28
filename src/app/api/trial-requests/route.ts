@@ -6,6 +6,14 @@ import {
 } from "@/lib/accessKeysStore";
 import { approveAndDispatchTrialRequest, isValidEmail } from "@/lib/adminService";
 
+function extractEmail(raw?: string): string {
+  if (!raw) return "";
+  const trimmed = raw.trim();
+  if (isValidEmail(trimmed)) return trimmed;
+  const matched = trimmed.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
+  return matched && isValidEmail(matched[0]) ? matched[0] : "";
+}
+
 const recentSubmissions = new Map<string, number>();
 
 function buildCorsHeaders(request: NextRequest): HeadersInit {
@@ -90,9 +98,12 @@ export async function POST(request: NextRequest) {
 
     const rawContact = typeof body.contact === "string" ? body.contact.trim() : "";
     let email = typeof body.email === "string" ? body.email.trim() : "";
-    if (!email && isValidEmail(rawContact)) {
-      email = rawContact;
+    if (!email) {
+      email = extractEmail(rawContact);
     }
+
+    const role: "demand" | "investor" =
+      body.role === "investor" ? "investor" : "demand";
 
     const companyName = (
       typeof body.companyName === "string" && body.companyName.trim()
@@ -116,7 +127,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (isValidEmail(email)) {
+    if (role === "demand" && isValidEmail(email)) {
       const dup = findDuplicateEmailStatus(email);
       if (dup === "active_key") {
         return NextResponse.json(
@@ -141,9 +152,6 @@ export async function POST(request: NextRequest) {
         { status: 400, headers: corsHeaders }
       );
     }
-
-    const role: "demand" | "investor" =
-      body.role === "investor" ? "investor" : "demand";
 
     const noteParts: string[] = [];
     if (body.intent) noteParts.push(`意向:${body.intent}`);
@@ -188,7 +196,8 @@ export async function POST(request: NextRequest) {
       { ok: true, request: record, autoIssued: false },
       { headers: corsHeaders }
     );
-  } catch {
+  } catch (err) {
+    console.error("[trial-requests] POST error:", err);
     return NextResponse.json(
       { error: "提交试用申请失败" },
       { status: 400, headers: corsHeaders }

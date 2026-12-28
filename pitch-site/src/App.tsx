@@ -5,13 +5,17 @@ import { Navbar } from './components/Navbar';
 import { OverviewPage } from './components/OverviewPage';
 import { DemandPage } from './components/DemandPage';
 import { InvestorPage } from './components/InvestorPage';
+import { BusinessPlanPage } from './components/BusinessPlanPage';
 import { Footer } from './components/Footer';
 
 export function App() {
   const [currentView, setCurrentView] = useState<PageView>(() =>
     typeof window !== 'undefined' ? parseHashToView(window.location.hash) : 'overview',
   );
-  const [contactRole, setContactRole] = useState<ContactRole>('demand');
+  const [, setContactRole] = useState<ContactRole>(() => {
+    if (typeof window === 'undefined') return 'demand';
+    return parseHashToView(window.location.hash) === 'investor' ? 'investor' : 'demand';
+  });
   const [prefillRequest, setPrefillRequest] = useState<ContactPrefillRequest | null>(null);
   const prefillSeq = useRef(0);
   const skipNextHashScroll = useRef(false);
@@ -57,8 +61,8 @@ export function App() {
       scaleOrStage,
     });
 
-    if (currentView === 'overview') {
-      const targetView: PageView = role === 'investor' ? 'investor' : 'demand';
+    const targetView: PageView = role === 'investor' ? 'investor' : 'demand';
+    if (currentView !== targetView) {
       setCurrentView(targetView);
       const targetHash = viewToHash(targetView);
       if (window.location.hash !== targetHash) {
@@ -78,7 +82,7 @@ export function App() {
       document.getElementById('choose-role')?.scrollIntoView({ behavior: 'smooth' });
       return;
     }
-    jumpToContact(currentView === 'investor' ? 'investor' : 'demand');
+    jumpToContact(currentView === 'investor' || currentView === 'bp' ? 'investor' : 'demand');
   }
 
   return (
@@ -101,7 +105,6 @@ export function App() {
           <DemandPage
             onNavigate={navigateTo}
             onRequestPilot={(intent, scale) => jumpToContact('demand', intent, scale)}
-            contactRole={contactRole}
             onContactRoleChange={setContactRole}
             prefillRequest={prefillRequest}
           />
@@ -110,10 +113,17 @@ export function App() {
         {currentView === 'investor' && (
           <InvestorPage
             onNavigate={navigateTo}
+            onOpenBp={() => navigateTo('bp')}
             onRequestMeeting={(role, intent) => jumpToContact(role, intent)}
-            contactRole={contactRole}
             onContactRoleChange={setContactRole}
             prefillRequest={prefillRequest}
+          />
+        )}
+
+        {currentView === 'bp' && (
+          <BusinessPlanPage
+            onNavigate={navigateTo}
+            onRequestMeeting={(intent) => jumpToContact('investor', intent)}
           />
         )}
       </main>

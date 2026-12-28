@@ -4,6 +4,10 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  Download,
+  ArrowRight,
+  FileText,
+  Loader2,
   Mail,
   Send,
   Building2,
@@ -27,6 +31,8 @@ interface ContactSectionProps {
   activeRole: ContactRole;
   onRoleChange: (role: ContactRole) => void;
   prefillRequest: ContactPrefillRequest | null;
+  lockedRole?: ContactRole;
+  onOpenBp?: () => void;
 }
 
 async function copyToClipboardSafe(text: string): Promise<boolean> {
@@ -61,10 +67,13 @@ async function copyToClipboardSafe(text: string): Promise<boolean> {
 }
 
 export function ContactSection({
-  activeRole,
+  activeRole: activeRoleProp,
   onRoleChange,
   prefillRequest,
+  lockedRole,
+  onOpenBp,
 }: ContactSectionProps) {
+  const activeRole: ContactRole = lockedRole ?? activeRoleProp;
   const [name, setName] = useState('');
   const [organization, setOrganization] = useState('');
   const [scaleOrStage, setScaleOrStage] = useState<string>(DEFAULT_SCALE_BY_ROLE[activeRole]);
@@ -101,6 +110,7 @@ export function ContactSection({
   const [mailtoHref, setMailtoHref] = useState<string>('');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [copyFailedKey, setCopyFailedKey] = useState<string | null>(null);
+  const [mailtoTriggered, setMailtoTriggered] = useState(false);
   const [endpointStatus, setEndpointStatus] = useState<'idle' | 'sending' | 'sent' | 'failed'>(
     'idle',
   );
@@ -170,6 +180,7 @@ export function ContactSection({
 
     const summary = formatLeadSummary(payload);
     setGeneratedSummary(summary);
+    setMailtoTriggered(false);
     setMailtoHref(buildMailtoUrl(SITE_CONFIG.contact.email, payload));
 
     if (SITE_CONFIG.contact.leadEndpointUrl) {
@@ -181,7 +192,7 @@ export function ContactSection({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             ...payload,
-            email: email.trim() || undefined,
+            email: activeRole === 'demand' ? email.trim() || undefined : undefined,
             source: 'pitch_site',
           }),
         });
@@ -195,7 +206,7 @@ export function ContactSection({
           if (data.autoIssued && data.emailSent) {
             setEndpointNotice('已自动发放 30 天试用密钥至您的邮箱，请查收');
           } else {
-            setEndpointNotice('已提交至 FreshCast 审核后台，管理员审核后将第一时间联系您');
+            setEndpointNotice('已提交至 FreshCast 审核后台，工作人员将第一时间联系您');
           }
         } else {
           setEndpointStatus('failed');
@@ -218,45 +229,72 @@ export function ContactSection({
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="max-w-3xl">
           <span className="font-mono text-xs uppercase tracking-widest text-[#ceff00]">
-            09 // DUAL-CHANNEL CONVERSION
+            {activeRole === 'demand'
+              ? '09 // PILOT & DEMO APPLICATION'
+              : '09 // PARTNER & CAPITAL ACCESS'}
           </span>
           <h2 className="mt-3 text-2xl font-semibold tracking-tight text-[#ececee] sm:text-4xl">
-            下一步：用 15 分钟实机演示或 4 周影子试点开启合作
+            {activeRole === 'demand'
+              ? '下一步：用 15 分钟实机演示或 4 周影子试点开启合作'
+              : '下一步：查看完整商业计划书或预约深度合作交流'}
           </h2>
           <p className="mt-3 text-sm leading-relaxed text-[#a0a0a8]">
-            无论您是 OPC 企业需求方、闪电仓/区域连锁负责人，还是产业生态与资本伙伴，提交后即可生成规范意向单，一键复制发微信或直发邮件。
+            {activeRole === 'demand'
+              ? '面向即时零售闪电仓与区域便利店连锁负责人，填写后立即生成规范试点意向单并同步至审核后台。'
+              : '面向产业生态伙伴、POS 渠道服务商与早期投资机构，可直接在下方在线查看商业计划书 PDF 或提交合作意向。'}
           </p>
         </div>
 
         <div className="mt-8 grid grid-cols-1 gap-5 lg:grid-cols-12">
-          {/* 左侧：双 Tab 留资表单 */}
+          {/* 左侧：留资表单 */}
           <div className="rounded-[12px] border border-[#29292e] bg-[#1d1d20] p-6 sm:p-8 lg:col-span-7">
-            <div className="grid grid-cols-2 gap-1.5 rounded-[8px] border border-[#29292e] bg-[#161618] p-1">
-              <button
-                type="button"
-                onClick={() => handleTabClick('demand')}
-                className={`flex items-center justify-center gap-2 rounded-[6px] py-2.5 text-xs font-semibold transition-colors ${
-                  activeRole === 'demand'
-                    ? 'bg-[#ceff00] text-[#161618]'
-                    : 'text-[#a0a0a8] hover:text-[#ececee]'
-                }`}
-              >
-                <Building2 className="h-4 w-4" />
-                <span>需求方 / 闪电仓 / 连锁</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleTabClick('investor')}
-                className={`flex items-center justify-center gap-2 rounded-[6px] py-2.5 text-xs font-semibold transition-colors ${
-                  activeRole === 'investor'
-                    ? 'bg-[#ceff00] text-[#161618]'
-                    : 'text-[#a0a0a8] hover:text-[#ececee]'
-                }`}
-              >
-                <Briefcase className="h-4 w-4" />
-                <span>产业伙伴 / 资本合作</span>
-              </button>
-            </div>
+            {lockedRole ? (
+              <div className="flex items-center justify-between gap-2 rounded-[8px] border border-[#ceff00]/30 bg-[#161618] px-3.5 py-2.5">
+                <div className="flex items-center gap-2 text-xs font-semibold text-[#ceff00]">
+                  {activeRole === 'demand' ? (
+                    <>
+                      <Building2 className="h-4 w-4" />
+                      <span>需求方 / 闪电仓 / 连锁 · 专属通道</span>
+                    </>
+                  ) : (
+                    <>
+                      <Briefcase className="h-4 w-4" />
+                      <span>产业伙伴 / 资本合作 · 专属通道</span>
+                    </>
+                  )}
+                </div>
+                <span className="font-mono text-[10px] uppercase tracking-wider text-[#82828b]">
+                  {activeRole === 'demand' ? 'DEMAND' : 'PARTNER'}
+                </span>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-1.5 rounded-[8px] border border-[#29292e] bg-[#161618] p-1">
+                <button
+                  type="button"
+                  onClick={() => handleTabClick('demand')}
+                  className={`flex items-center justify-center gap-2 rounded-[6px] py-2.5 text-xs font-semibold transition-colors ${
+                    activeRole === 'demand'
+                      ? 'bg-[#ceff00] text-[#161618]'
+                      : 'text-[#a0a0a8] hover:text-[#ececee]'
+                  }`}
+                >
+                  <Building2 className="h-4 w-4" />
+                  <span>需求方 / 闪电仓 / 连锁</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleTabClick('investor')}
+                  className={`flex items-center justify-center gap-2 rounded-[6px] py-2.5 text-xs font-semibold transition-colors ${
+                    activeRole === 'investor'
+                      ? 'bg-[#ceff00] text-[#161618]'
+                      : 'text-[#a0a0a8] hover:text-[#ececee]'
+                  }`}
+                >
+                  <Briefcase className="h-4 w-4" />
+                  <span>产业伙伴 / 资本合作</span>
+                </button>
+              </div>
+            )}
 
             <form onSubmit={handleSubmit} className="mt-6 space-y-4">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -374,7 +412,7 @@ export function ContactSection({
                       type="text"
                       value={contact}
                       onChange={(e) => setContact(e.target.value)}
-                      placeholder="方便我们第一时间发送 BP"
+                      placeholder="方便我们安排实机演示与进一步对接"
                       className={inputClass}
                     />
                   </div>
@@ -453,11 +491,58 @@ export function ContactSection({
 
               <button
                 type="submit"
-                className="inline-flex w-full items-center justify-center gap-2 rounded-[8px] bg-[#ceff00] py-3 text-sm font-semibold text-[#161618] transition-colors hover:bg-[#d9ff33]"
+                disabled={endpointStatus === 'sending'}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-[8px] bg-[#ceff00] py-3 text-sm font-semibold text-[#161618] transition-colors hover:bg-[#d9ff33] disabled:cursor-wait disabled:opacity-75"
               >
-                <Send className="h-4 w-4" />
-                <span>生成对接意向单并获取直联方式</span>
+                {endpointStatus === 'sending' ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>正在提交意向单…</span>
+                  </>
+                ) : (
+                  <>
+                    <Send className="h-4 w-4" />
+                    <span>生成对接意向单并获取直联方式</span>
+                  </>
+                )}
               </button>
+
+              {activeRole === 'investor' && (
+                <div className="flex flex-col gap-2 rounded-[10px] border border-[#29292e] bg-[#161618] p-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] border border-[#ceff00]/30 bg-[#ceff00]/10 text-[#ceff00]">
+                      <FileText className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-semibold text-[#ececee]">
+                        FreshCast 鲜算补货 · 完整商业计划书（2026）
+                      </div>
+                      <div className="truncate font-mono text-[11px] text-[#82828b]">
+                        10 页文档版 PDF · 含调研 / ROI / 80万种子轮财务模型
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onOpenBp?.()}
+                      className="inline-flex items-center gap-1.5 rounded-[7px] border border-[#ceff00]/50 bg-[#ceff00]/12 px-3 py-1.5 text-xs font-semibold text-[#ceff00] transition hover:bg-[#ceff00] hover:text-[#161618]"
+                    >
+                      <span>在线查看 BP</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                    <a
+                      href={SITE_CONFIG.contact.bpPdfUrl}
+                      download={SITE_CONFIG.contact.bpPdfDownloadName}
+                      className="inline-flex items-center gap-1 rounded-[7px] border border-[#29292e] bg-[#1d1d20] px-2.5 py-1.5 text-xs font-medium text-[#a0a0a8] transition hover:border-[#383840] hover:text-[#ececee]"
+                      title="下载完整商业计划书 PDF"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      <span>下载</span>
+                    </a>
+                  </div>
+                </div>
+              )}
             </form>
           </div>
 
@@ -473,14 +558,22 @@ export function ContactSection({
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-start gap-3">
                     <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-[#ceff00]/35 bg-[#ceff00]/10 text-[#ceff00]">
-                      <CheckCircle2 className="h-5 w-5" />
+                      {endpointStatus === 'sending' ? (
+                        <Loader2 className="h-5 w-5 animate-spin" />
+                      ) : (
+                        <CheckCircle2 className="h-5 w-5" />
+                      )}
                     </span>
                     <div>
                       <div className="font-mono text-[10px] uppercase tracking-wider text-[#ceff00]">
-                        SUBMITTED // 感谢提交
+                        {endpointStatus === 'sending'
+                          ? 'SUBMITTING // 提交中'
+                          : 'SUBMITTED // 感谢提交'}
                       </div>
                       <h3 className="mt-0.5 text-lg font-semibold text-[#ececee]">
-                        感谢您的提交！我们已收到对接意向
+                        {endpointStatus === 'sending'
+                          ? '正在同步您的对接意向…'
+                          : '感谢您的提交！我们已收到对接意向'}
                       </h3>
                     </div>
                   </div>
@@ -496,19 +589,55 @@ export function ContactSection({
 
                 <div className="mt-3 text-xs leading-relaxed">
                   {endpointStatus === 'sending' && (
-                    <span className="font-mono text-[#a0a0a8]">正在同步至 FreshCast 审核后台…</span>
+                    <div className="flex items-center gap-2 rounded-[10px] border border-[#ceff00]/35 bg-[#ceff00]/8 px-3.5 py-2.5 text-[#ceff00]">
+                      <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                      <span>正在同步至 FreshCast 审核后台…</span>
+                    </div>
                   )}
                   {endpointStatus === 'sent' && (
-                    <span className="text-[#4ade80]">
-                      {endpointNotice || '已提交至 FreshCast 审核后台，工作人员将尽快与您联系。'}
-                    </span>
+                    <div className="flex items-start gap-2 rounded-[10px] border border-[#22c55e]/35 bg-[#22c55e]/10 px-3.5 py-2.5 text-[#4ade80]">
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                      <span>
+                        {endpointNotice || '已提交至 FreshCast 审核后台，工作人员将尽快与您联系。'}
+                      </span>
+                    </div>
                   )}
                   {endpointStatus === 'failed' && (
-                    <span className="text-[#fbbf24]">
+                    <div className="rounded-[10px] border border-[#f59e0b]/35 bg-[#f59e0b]/10 px-3.5 py-2.5 text-[#fbbf24]">
                       {endpointNotice || '在线同步暂未达，您可直接复制下方意向单发送微信或邮件。'}
-                    </span>
+                    </div>
                   )}
                 </div>
+
+                {activeRole === 'investor' && (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[#ceff00]/30 bg-[#161618] px-3.5 py-2.5">
+                    <div className="flex items-center gap-2 text-xs text-[#ececee]">
+                      <FileText className="h-4 w-4 shrink-0 text-[#ceff00]" />
+                      <span className="font-medium">完整商业计划书（PDF）已就绪</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setGeneratedSummary(null);
+                          onOpenBp?.();
+                        }}
+                        className="inline-flex items-center gap-1 rounded-[6px] bg-[#ceff00] px-3 py-1.5 text-xs font-semibold text-[#161618] transition hover:bg-[#d9ff33]"
+                      >
+                        <span>立即查看 BP</span>
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                      <a
+                        href={SITE_CONFIG.contact.bpPdfUrl}
+                        download={SITE_CONFIG.contact.bpPdfDownloadName}
+                        className="inline-flex items-center gap-1 rounded-[6px] border border-[#29292e] bg-[#1d1d20] px-2.5 py-1.5 text-xs text-[#a0a0a8] transition hover:text-[#ececee]"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        <span>下载</span>
+                      </a>
+                    </div>
+                  </div>
+                )}
 
                 <pre className="mt-4 max-h-56 overflow-y-auto whitespace-pre-wrap rounded-[10px] border border-[#29292e] bg-[#161618] p-4 font-mono text-xs leading-relaxed text-[#ececee]">
                   {generatedSummary}
@@ -537,10 +666,27 @@ export function ContactSection({
                     </button>
                     <a
                       href={mailtoHref}
-                      className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#29292e] bg-[#161618] px-3.5 py-2 text-xs font-medium text-[#ececee] hover:border-[#383840] hover:bg-[#232327]"
+                      onClick={() => {
+                        setMailtoTriggered(true);
+                        window.setTimeout(() => setMailtoTriggered(false), 5000);
+                      }}
+                      className={`inline-flex items-center gap-1.5 rounded-[8px] border px-3.5 py-2 text-xs font-medium transition ${
+                        mailtoTriggered
+                          ? 'border-[#ceff00]/50 bg-[#ceff00]/12 text-[#ceff00]'
+                          : 'border-[#29292e] bg-[#161618] text-[#ececee] hover:border-[#383840] hover:bg-[#232327]'
+                      }`}
                     >
-                      <Mail className="h-3.5 w-3.5 text-[#ceff00]" />
-                      <span>邮件发送</span>
+                      {mailtoTriggered ? (
+                        <>
+                          <Check className="h-3.5 w-3.5 text-[#ceff00]" />
+                          <span>正在唤起本机邮箱…</span>
+                        </>
+                      ) : (
+                        <>
+                          <Mail className="h-3.5 w-3.5 text-[#ceff00]" />
+                          <span>唤起本机邮箱</span>
+                        </>
+                      )}
                     </a>
                   </div>
                   <button
@@ -551,6 +697,11 @@ export function ContactSection({
                     完成关闭
                   </button>
                 </div>
+                {mailtoTriggered && (
+                  <p className="mt-2.5 text-[11px] text-[#a0a0a8]">
+                    已尝试打开本机默认邮箱客户端。若浏览器未弹出邮件窗口，说明本机未绑定默认邮箱，可直接点击左侧「复制意向单」发送微信。
+                  </p>
+                )}
               </div>
             </div>
           )}

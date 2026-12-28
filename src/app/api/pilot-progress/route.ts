@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { listAccessKeys } from "@/lib/accessKeysStore";
+import { countActivePilotEnrolledKeys } from "@/lib/accessKeysStore";
 
 const TOTAL_PILOT_SLOTS = 10;
 
@@ -21,7 +21,7 @@ export async function OPTIONS(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
-  const activeCount = listAccessKeys().filter((k) => k.status === "active").length;
+  const activeCount = countActivePilotEnrolledKeys();
   return NextResponse.json(
     {
       totalSlots: TOTAL_PILOT_SLOTS,

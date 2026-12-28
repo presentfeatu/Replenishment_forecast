@@ -10,7 +10,6 @@ import { ContactSection } from './ContactSection';
 interface DemandPageProps {
   onNavigate: (view: PageView) => void;
   onRequestPilot: (intent: string, scaleOrStage?: string) => void;
-  contactRole: ContactRole;
   onContactRoleChange: (role: ContactRole) => void;
   prefillRequest: ContactPrefillRequest | null;
 }
@@ -18,7 +17,6 @@ interface DemandPageProps {
 export function DemandPage({
   onNavigate,
   onRequestPilot,
-  contactRole,
   onContactRoleChange,
   prefillRequest,
 }: DemandPageProps) {
@@ -95,7 +93,8 @@ export function DemandPage({
       />
       <RoadmapSection lens="demand" />
       <ContactSection
-        activeRole={contactRole}
+        activeRole="demand"
+        lockedRole="demand"
         onRoleChange={onContactRoleChange}
         prefillRequest={prefillRequest}
       />

@@ -3,6 +3,7 @@ import {
   deleteAccessKeyCascade,
   getAccessKeyById,
   getVerifiedApiSession,
+  setAccessKeyPilotVisibility,
   setAccessKeyQuotaLimits,
   setAccessKeyStatus,
   setAccessKeyUploadPermission,
@@ -23,6 +24,7 @@ export async function PATCH(
     const body = (await request.json()) as {
       status?: "active" | "revoked";
       allowUpload?: boolean;
+      excludeFromPilotProgress?: boolean;
       resetQuota?: boolean;
       customLimits?: { forecast: number; agents: number; copilot: number };
     };
@@ -46,6 +48,13 @@ export async function PATCH(
 
     if (typeof body.allowUpload === "boolean") {
       updated = setAccessKeyUploadPermission(keyId, body.allowUpload);
+      if (!updated) {
+        return NextResponse.json({ error: "密钥不存在" }, { status: 404 });
+      }
+    }
+
+    if (typeof body.excludeFromPilotProgress === "boolean") {
+      updated = setAccessKeyPilotVisibility(keyId, body.excludeFromPilotProgress);
       if (!updated) {
         return NextResponse.json({ error: "密钥不存在" }, { status: 404 });
       }

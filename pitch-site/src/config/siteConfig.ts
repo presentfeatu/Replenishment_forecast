@@ -28,7 +28,7 @@ export const SITE_CONFIG = {
 
   /** 联系方式与可选表单中转端点（请上线前替换为真实信息） */
   contact: {
-    wechatId: 'FreshCast', // TODO: 替换为你的真实微信号
+    wechatId: 'Reason20230106',
     email: 'wangziyang192@gmail.com', // TODO: 替换为你的真实邮箱
     phoneDisplay: '13514518630（预约后提供直联）',
     city: '海南（海口/三亚样本试点）· 全国可远程接入',
@@ -39,6 +39,8 @@ export const SITE_CONFIG = {
     leadEndpointUrl: `${API_BASE_URL}/api/trial-requests`,
     pilotProgressUrl: `${API_BASE_URL}/api/pilot-progress`,
     workbenchUrl: API_BASE_URL,
+    bpPdfUrl: '/FreshCast_BP_2026.pdf',
+    bpPdfDownloadName: 'FreshCast_鲜算补货_商业计划书_2026.pdf',
   },
 
   /** 商业化定价梯队参数（同时被 ROI 测算器与商业模式板块复用） */

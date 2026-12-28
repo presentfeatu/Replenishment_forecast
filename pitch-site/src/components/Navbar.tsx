@@ -66,7 +66,8 @@ export function Navbar({ currentView, onNavigate, onQuickContact }: NavbarProps)
 
           <div className="inline-flex items-center gap-0.5 rounded-[7px] bg-[#1d1d20]/70 p-0.5">
             {VIEW_TABS.filter((t) => t.value !== 'overview').map((tab) => {
-              const active = currentView === tab.value;
+              const active =
+                currentView === tab.value || (currentView === 'bp' && tab.value === 'investor');
               return (
                 <button
                   key={tab.value}

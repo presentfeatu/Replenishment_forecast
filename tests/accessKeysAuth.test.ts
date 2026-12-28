@@ -14,6 +14,8 @@ import {
   verifyTenantAccessKey,
   isAccessKeyActive,
   setAccessKeyStatus,
+  setAccessKeyPilotVisibility,
+  countActivePilotEnrolledKeys,
   createTrialRequest,
   approveTrialRequest,
   listAccessKeys,
@@ -98,6 +100,45 @@ test("access key creation, verification, revocation, and trial request approval"
     assert.equal(approved.request.status, "approved");
     assert.equal(approved.keyRecord.email, "sanya@resort-mart.cn");
     assert.equal(listAccessKeys().length, 2);
+  });
+});
+
+test("access key with excludeFromPilotProgress works for login but is excluded from pilot progress count", async () => {
+  await withTempDataDir(() => {
+    const normal = createAccessKey({
+      companyName: "普通试点门店",
+      email: "pilot@example.com",
+      platform: "qianniuhua",
+      storeCount: 2,
+    });
+    const hidden = createAccessKey({
+      companyName: "抖音引流演示仓",
+      email: "",
+      platform: "qianniuhua",
+      storeCount: 3,
+      expiresInDays: 30,
+      excludeFromPilotProgress: true,
+    });
+
+    assert.equal(hidden.record.excludeFromPilotProgress, true);
+    assert.equal(normal.record.excludeFromPilotProgress, false);
+    assert.equal(countActivePilotEnrolledKeys(), 1);
+
+    // Excluded key still authenticates normally
+    const verified = verifyTenantAccessKey(hidden.plaintextKey);
+    assert.ok(verified);
+    assert.equal(verified.keyId, hidden.record.keyId);
+
+    // Toggling visibility updates enrolled count
+    setAccessKeyPilotVisibility(hidden.record.keyId, false);
+    assert.equal(countActivePilotEnrolledKeys(), 2);
+
+    setAccessKeyPilotVisibility(hidden.record.keyId, true);
+    assert.equal(countActivePilotEnrolledKeys(), 1);
+
+    // Revoking normal key drops count to 0
+    setAccessKeyStatus(normal.record.keyId, "revoked");
+    assert.equal(countActivePilotEnrolledKeys(), 0);
   });
 });
 

@@ -24,11 +24,33 @@ import {
   FileSpreadsheet,
   KeyRound,
   Link2,
+  Loader2,
   Lock,
   PlusCircle,
+  Sparkles,
   Upload,
   X,
 } from "lucide-react";
+
+type SamplePresetKey = "qianniuhua" | "pospal" | "meituan_shangou";
+
+const SAMPLE_META: Record<
+  SamplePresetKey,
+  { shortLabel: string; filename: string }
+> = {
+  qianniuhua: {
+    shortLabel: "牵牛花",
+    filename: "牵牛花_闪电仓商品库存与销售样本.xlsx",
+  },
+  pospal: {
+    shortLabel: "银豹",
+    filename: "银豹PosPal_便利店商品库存与销售样本.xlsx",
+  },
+  meituan_shangou: {
+    shortLabel: "美团闪购",
+    filename: "美团闪购_商品库存与订单明细样本.xlsx",
+  },
+};
 
 interface SettingsModalProps {
   open: boolean;
@@ -353,6 +375,7 @@ export function ImportDataModal({
   const [dataKind, setDataKind] = useState<"catalog_stock" | "sales">("catalog_stock");
   const [mapping, setMapping] = useState<Record<string, string>>({});
   const [parseError, setParseError] = useState<string | null>(null);
+  const [loadingSample, setLoadingSample] = useState(false);
   const [importing, setImporting] = useState(false);
 
   // Quick manual single-sale entry
@@ -383,22 +406,59 @@ export function ImportDataModal({
     setMapping(detected.mapping);
   };
 
+  const loadWorkbookFromBuffer = (
+    name: string,
+    buf: ArrayBuffer,
+    targetPreset: PlatformPresetKey
+  ) => {
+    const parsed = parseWorkbookBuffer(buf);
+    if (parsed.sheetNames.length === 0) {
+      setParseError("未在文件中检测到有效工作表");
+      return;
+    }
+    setFileName(name);
+    setWorkbook(parsed);
+    applySheetDetection(parsed, parsed.sheetNames[0], targetPreset);
+  };
+
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setParseError(null);
-    setFileName(file.name);
     try {
       const buf = await file.arrayBuffer();
-      const parsed = parseWorkbookBuffer(buf);
-      if (parsed.sheetNames.length === 0) {
-        setParseError("未在文件中检测到有效工作表");
-        return;
-      }
-      setWorkbook(parsed);
-      applySheetDetection(parsed, parsed.sheetNames[0], preset);
+      loadWorkbookFromBuffer(file.name, buf, preset);
     } catch {
       setParseError("文件解析失败，请确认上传的是标准 .xlsx / .xls / .csv 表格");
+    }
+  };
+
+  const handleOneClickUploadSample = async () => {
+    if (loadingSample || importing) return;
+    const targetPreset: SamplePresetKey =
+      preset === "custom" ? "qianniuhua" : preset;
+    if (preset === "custom") {
+      setPreset(targetPreset);
+    }
+    setLoadingSample(true);
+    setParseError(null);
+    try {
+      const res = await fetch(`/api/samples/${targetPreset}`);
+      if (!res.ok) {
+        throw new Error("获取仿真样本失败，请稍后重试");
+      }
+      const buf = await res.arrayBuffer();
+      loadWorkbookFromBuffer(
+        SAMPLE_META[targetPreset].filename,
+        buf,
+        targetPreset
+      );
+    } catch (err) {
+      setParseError(
+        err instanceof Error ? err.message : "仿真样本加载失败，请稍后重试"
+      );
+    } finally {
+      setLoadingSample(false);
     }
   };
 
@@ -602,8 +662,34 @@ export function ImportDataModal({
 
               {/* Step 2: File Dropzone */}
               <div>
-                <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#a0a0a8]">
-                  02 // 上传原生导出表（.xlsx / .xls / .csv）
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#a0a0a8]">
+                    02 // 上传原生导出表（.xlsx / .xls / .csv）
+                  </span>
+                  <button
+                    type="button"
+                    disabled={loadingSample || importing}
+                    onClick={handleOneClickUploadSample}
+                    className="inline-flex items-center gap-1.5 rounded-[7px] border border-[#ceff00]/60 bg-[#ceff00]/15 px-3 py-1 text-xs font-semibold text-[#ceff00] transition hover:bg-[#ceff00]/25 disabled:opacity-50"
+                  >
+                    {loadingSample ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        <span>正在载入仿真样本…</span>
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="h-3.5 w-3.5" />
+                        <span>
+                          一键上传仿真样本（
+                          {preset === "custom"
+                            ? "牵牛花"
+                            : SAMPLE_META[preset].shortLabel}
+                          ）
+                        </span>
+                      </>
+                    )}
+                  </button>
                 </div>
                 <label className="mt-2 flex cursor-pointer flex-col items-center justify-center rounded-[10px] border border-dashed border-[#383840] bg-[#161618] px-6 py-6 text-center transition hover:border-[#ceff00]/60">
                   <Upload className="h-6 w-6 text-[#ceff00]" />

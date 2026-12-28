@@ -64,6 +64,7 @@ export async function createAndDispatchAccessKey(input: {
   platform: string;
   storeCount: number;
   expiresInDays?: number;
+  excludeFromPilotProgress?: boolean;
   loginUrl: string;
   sendEmail?: boolean;
 }): Promise<{
@@ -78,13 +79,18 @@ export async function createAndDispatchAccessKey(input: {
     platform: input.platform,
     storeCount: input.storeCount,
     expiresInDays: input.expiresInDays,
+    excludeFromPilotProgress: input.excludeFromPilotProgress,
   });
 
-  if (input.sendEmail === false) {
+  if (input.sendEmail === false || !isValidEmail(keyRecord.email)) {
     return {
       keyRecord,
       plaintextKey,
       emailSent: false,
+      emailError:
+        input.sendEmail === false
+          ? undefined
+          : "未提供有效邮箱，请直接复制密钥发送给用户",
     };
   }
 

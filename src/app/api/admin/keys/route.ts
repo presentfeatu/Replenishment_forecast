@@ -31,16 +31,18 @@ export async function POST(request: NextRequest) {
       platform?: string;
       storeCount?: number;
       expiresInDays?: number;
+      excludeFromPilotProgress?: boolean;
       sendEmail?: boolean;
     };
 
     const companyName = (body.companyName || "").trim();
     const email = (body.email || "").trim();
+    const shouldSendEmail = body.sendEmail !== false;
 
     if (!companyName) {
       return NextResponse.json({ error: "请填写客户/门店名称" }, { status: 400 });
     }
-    if (!isValidEmail(email)) {
+    if (shouldSendEmail && !isValidEmail(email)) {
       return NextResponse.json({ error: "请填写有效的客户邮箱" }, { status: 400 });
     }
 
@@ -57,8 +59,9 @@ export async function POST(request: NextRequest) {
       storeCount: Number(body.storeCount) || 1,
       expiresInDays:
         typeof body.expiresInDays === "number" ? body.expiresInDays : 30,
+      excludeFromPilotProgress: Boolean(body.excludeFromPilotProgress),
       loginUrl,
-      sendEmail: body.sendEmail !== false,
+      sendEmail: shouldSendEmail,
     });
 
     return NextResponse.json({ ok: true, ...result });

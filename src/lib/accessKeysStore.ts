@@ -15,6 +15,7 @@ export interface AccessKeyRecord {
   keyPreview: string;
   status: "active" | "revoked";
   allowUpload?: boolean;
+  excludeFromPilotProgress?: boolean;
   uploadRequestedAt?: string | null;
   customLimits?: {
     forecast: number;
@@ -143,6 +144,7 @@ export function createAccessKey(input: {
   platform: string;
   storeCount: number;
   expiresInDays?: number;
+  excludeFromPilotProgress?: boolean;
 }): { record: AccessKeyRecord; plaintextKey: string } {
   const keys = listAccessKeys();
   const plaintextKey = generatePlaintextKey();
@@ -166,6 +168,7 @@ export function createAccessKey(input: {
     keyPreview: maskKeyPreview(plaintextKey),
     status: "active",
     allowUpload: false,
+    excludeFromPilotProgress: Boolean(input.excludeFromPilotProgress),
     uploadRequestedAt: null,
     expiresAt,
     createdAt: now.toISOString(),
@@ -237,6 +240,27 @@ export function setAccessKeyUploadPermission(
   };
   atomicWriteJson(getAccessKeysFile(), keys);
   return keys[idx];
+}
+
+export function setAccessKeyPilotVisibility(
+  keyId: string,
+  excludeFromPilotProgress: boolean
+): AccessKeyRecord | null {
+  const keys = listAccessKeys();
+  const idx = keys.findIndex((k) => k.keyId === keyId);
+  if (idx === -1) return null;
+  keys[idx] = {
+    ...keys[idx],
+    excludeFromPilotProgress: Boolean(excludeFromPilotProgress),
+  };
+  atomicWriteJson(getAccessKeysFile(), keys);
+  return keys[idx];
+}
+
+export function countActivePilotEnrolledKeys(): number {
+  return listAccessKeys().filter(
+    (k) => isRecordActive(k) && !k.excludeFromPilotProgress
+  ).length;
 }
 
 export function requestAccessKeyUpload(keyId: string): AccessKeyRecord | null {
